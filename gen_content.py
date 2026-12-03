@@ -1,0 +1,349 @@
+"""Writes the `assets/` and `data/` of the mod `kappa_tech` (in `mod/`): the Kappa machines'
+blocks, the jars, the flower and the extracts, their art (drawn by art/make_art.py), recipes and
+names.
+
+usage: gen_content.py
+
+What the machines do is in `mod/src/machines.rs`.
+"""
+import json
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+NS = "kappa_tech"
+HERE = Path(__file__).resolve().parent
+out = HERE / "mod"
+for tree in ("assets", "data"):
+    if (out / tree).exists():
+        shutil.rmtree(out / tree)
+oa, od = out / "assets" / NS, out / "data" / NS
+
+
+def write(path, value):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(value, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+
+subprocess.run([sys.executable, "-I", str(HERE / "art" / "make_art.py"), str(oa / "textures")], check=True)
+lang = {}
+
+# ---- Blocks: id, name, front texture or None (a block the same all round), light ----
+BLOCKS = [
+    ("kappa_extractor", "Kappa Extractor", "front", 0),
+    ("kappa_boiler", "Kappa Boiler", "front", 7),
+    ("moisture_turbine", "Moisture Turbine", "front", 0),
+    ("metallurgic_infuser", "Metallurgic Infuser", "front", 0),
+    ("kappa_terminal", "Kappa Terminal", "front", 0),
+]
+# Faces the user drew (art/user/), over the drawn-by-code ones. The Kappa casing's side, bottom
+# and top are shared: a block that uses them names them here.
+CASING = {"south": f"{NS}:block/kappa_casing_side", "east": f"{NS}:block/kappa_casing_side",
+          "west": f"{NS}:block/kappa_casing_side", "up": f"{NS}:block/kappa_casing_top",
+          "down": f"{NS}:block/kappa_casing_bottom", "particle": f"{NS}:block/kappa_casing_side"}
+DRAWN = {
+    "kappa_boiler": {**CASING, "north": f"{NS}:block/kappa_boiler_front"},
+    "moisture_turbine": {**CASING, "north": f"{NS}:block/moisture_turbine_front"},
+    "metallurgic_infuser": {**CASING, "north": f"{NS}:block/metallurgic_infuser_front"},
+    "kappa_terminal": {**CASING, "north": f"{NS}:block/kappa_terminal_front"},
+}
+for block, name, front, light in BLOCKS:
+    write(od / "horizon" / "block" / f"{block}.json", {
+        "template": "minecraft:iron_block",
+        "properties": {"hardness": 3.5, "explosion_resistance": 6.0, "sounds": "minecraft:iron_block",
+                       "light": light, "requires_tool": True},
+        "item": True,
+    })
+    side, top = f"{NS}:block/{block}_side", f"{NS}:block/{block}_top"
+    textures = {"north": f"{NS}:block/{block}_{front}" if front else side, "south": side, "east": side,
+                "west": side, "up": top, "down": top, "particle": side}
+    textures.update(DRAWN.get(block, {}))
+    write(oa / "models" / "block" / f"{block}.json", {"parent": "minecraft:block/cube", "textures": textures})
+    write(oa / "models" / "item" / f"{block}.json", {"parent": f"{NS}:block/{block}"})
+    write(oa / "items" / f"{block}.json", {"model": {"type": "minecraft:model", "model": f"{NS}:block/{block}"}})
+    write(oa / "blockstates" / f"{block}.json", {"variants": {"": {"model": f"{NS}:block/{block}"}}})
+    write(od / "loot_table" / "blocks" / f"{block}.json", {"type": "minecraft:block", "pools": [{
+        "rolls": 1, "conditions": [{"condition": "minecraft:survives_explosion"}],
+        "entries": [{"type": "minecraft:item", "name": f"{NS}:{block}"}]}]})
+    lang[f"block.{NS}.{block}"] = name
+    lang[f"item.{NS}.{block}"] = name
+
+# ---- Doll Charger: Mekanism's chargepad (MIT; model by CyanideX), in the Kappa casing ----
+PAD = 1 / 16
+STAND = {"north": [4 / 16, PAD, 11 / 16, 12 / 16, 12 / 16, 1.0], "south": [4 / 16, PAD, 0.0, 12 / 16, 12 / 16, 5 / 16],
+         "east": [0.0, PAD, 4 / 16, 5 / 16, 12 / 16, 12 / 16], "west": [11 / 16, PAD, 4 / 16, 1.0, 12 / 16, 12 / 16]}
+charger_shapes = {"properties": ["facing"],
+                  "values": {f: [[0.0, 0.0, 0.0, 1.0, PAD, 1.0], box] for f, box in STAND.items()}}
+write(od / "horizon" / "block" / "doll_charger.json", {
+    "template": "minecraft:stonecutter",
+    "properties": {"hardness": 3.5, "explosion_resistance": 6.0, "sounds": "minecraft:iron_block",
+                   "light": 4, "requires_tool": True},
+    "item": True,
+    "shapes": charger_shapes,
+    "collision_shapes": charger_shapes,
+})
+write(oa / "models" / "block" / "doll_charger.json", json.loads((HERE / "art" / "mekanism" / "doll_charger.json").read_text()))
+write(oa / "models" / "item" / "doll_charger.json", {"parent": f"{NS}:block/doll_charger"})
+write(oa / "items" / "doll_charger.json", {"model": {"type": "minecraft:model", "model": f"{NS}:block/doll_charger"}})
+write(oa / "blockstates" / "doll_charger.json", {"variants": {
+    f"facing={f}": {"model": f"{NS}:block/doll_charger", **({"y": y} if y else {})}
+    for f, y in (("north", 0), ("east", 90), ("south", 180), ("west", 270))}})
+write(od / "loot_table" / "blocks" / "doll_charger.json", {"type": "minecraft:block", "pools": [{
+    "rolls": 1, "conditions": [{"condition": "minecraft:survives_explosion"}],
+    "entries": [{"type": "minecraft:item", "name": f"{NS}:doll_charger"}]}]})
+lang[f"block.{NS}.doll_charger"] = "Doll Charger"
+lang[f"item.{NS}.doll_charger"] = "Doll Charger"
+
+# ---- The Kappa Cell: the user's texture on every face. No loot table: breaking it drops it with
+# its energy, from the code. Its menu shows its energy (`mod/src/cell.rs`). ----
+write(od / "horizon" / "block" / "kappa_cell.json", {
+    "template": "minecraft:iron_block",
+    "properties": {"hardness": 3.5, "explosion_resistance": 6.0, "sounds": "minecraft:iron_block",
+                   "requires_tool": True},
+    "item": True,
+})
+write(oa / "models" / "block" / "kappa_cell.json",
+      {"parent": "minecraft:block/cube_all", "textures": {"all": f"{NS}:block/kappa_cell"}})
+write(oa / "items" / "kappa_cell.json", {"model": {"type": "minecraft:model", "model": f"{NS}:block/kappa_cell"}})
+write(oa / "blockstates" / "kappa_cell.json", {"variants": {"": {"model": f"{NS}:block/kappa_cell"}}})
+write(od / "horizon" / "menu" / "kappa_cell.json", {"slots": 1, "data_slots": 3})
+write(od / "horizon" / "menu" / "metallurgic_infuser.json", {"slots": 3, "data_slots": 5})
+lang[f"container.{NS}.metallurgic_infuser"] = "Metallurgic Infuser"
+# The Kappa Terminal's menu: a crafting table's grid (0 to 8) and result (9); the network's items
+# are drawn over its screen by the code (`mod/src/terminal.rs`).
+write(od / "horizon" / "menu" / "kappa_terminal.json", {"slots": 10, "crafting": {"grid": 0, "result": 9}})
+lang[f"container.{NS}.kappa_terminal"] = "Kappa Terminal"
+
+# ---- Iron Chests' chests (their textures, GPL-3.0): a chest model over the 64 x 64 chest texture,
+# facing the player as a stonecutter does. Upgraded in place by the code (`mod/src/chests.rs`). ----
+CHESTS = [
+    # id, name, slots, hardness, explosion resistance, particle
+    ("iron_chest", "Iron Chest", 54, 3.0, 6.0, f"{NS}:block/chest/iron_break"),
+    ("gold_chest", "Gold Chest", 81, 3.0, 6.0, f"{NS}:block/chest/gold_break"),
+    ("diamond_chest", "Diamond Chest", 108, 3.0, 6.0, f"{NS}:block/chest/diamond_break"),
+    ("obsidian_chest", "Obsidian Chest", 108, 10.0, 1200.0, "minecraft:block/obsidian"),
+    ("netherite_chest", "Netherite Chest", 108, 10.0, 1200.0, "minecraft:block/netherite_block"),
+]
+
+
+def chest_uv(u1, v1, u2, v2):
+    """A face of the 64 x 64 chest texture, in the model's 16ths."""
+    return [u1 / 4, v1 / 4, u2 / 4, v2 / 4]
+
+
+def chest_elements():
+    """Vanilla's chest (base, lid and lock) facing north. The chest texture is drawn upside down
+    (the entity model is turned over), so the sides read it turned half round."""
+    def faces(spec):
+        return {f: {"uv": chest_uv(*uv), "texture": "#chest"} for f, uv in spec.items()}
+    base = faces({"down": (14, 19, 28, 33), "north": (56, 43, 42, 33), "south": (28, 43, 14, 33),
+                  "west": (14, 43, 0, 33), "east": (42, 43, 28, 33)})
+    # The lid's sides lose the row the base's top overlaps in the entity model.
+    lid = faces({"up": (28, 0, 42, 14), "north": (56, 19, 42, 15), "south": (28, 19, 14, 15),
+                 "west": (14, 19, 0, 15), "east": (42, 19, 28, 15)})
+    lock = faces({"north": (6, 5, 4, 1), "east": (4, 5, 3, 1), "west": (1, 5, 0, 1), "up": (1, 0, 3, 1),
+                  "down": (3, 0, 5, 1)})
+    return [{"from": [1, 0, 1], "to": [15, 10, 15], "faces": base},
+            {"from": [1, 10, 1], "to": [15, 14, 15], "faces": lid},
+            {"from": [7, 7, 0], "to": [9, 11, 1], "faces": lock}]
+
+
+CHEST_SHAPE = {"default": [[1 / 16, 0.0, 1 / 16, 15 / 16, 14 / 16, 15 / 16]]}
+for chest, name, slots, hardness, resistance, particle in CHESTS:
+    write(od / "horizon" / "block" / f"{chest}.json", {
+        "template": "minecraft:stonecutter",
+        "properties": {"hardness": hardness, "explosion_resistance": resistance, "sounds": "minecraft:iron_block",
+                       "requires_tool": True},
+        "item": True,
+        "shapes": CHEST_SHAPE,
+        "collision_shapes": CHEST_SHAPE,
+    })
+    write(oa / "models" / "block" / f"{chest}.json", {
+        "parent": "minecraft:block/block",
+        "textures": {"chest": f"{NS}:block/chest/{chest}", "particle": particle},
+        "elements": chest_elements(),
+    })
+    write(oa / "models" / "item" / f"{chest}.json", {"parent": f"{NS}:block/{chest}"})
+    write(oa / "items" / f"{chest}.json", {"model": {"type": "minecraft:model", "model": f"{NS}:item/{chest}"}})
+    write(oa / "blockstates" / f"{chest}.json", {"variants": {
+        f"facing={f}": {"model": f"{NS}:block/{chest}", **({"y": y} if y else {})}
+        for f, y in (("north", 0), ("east", 90), ("south", 180), ("west", 270))}})
+    write(od / "loot_table" / "blocks" / f"{chest}.json", {"type": "minecraft:block", "pools": [{
+        "rolls": 1, "conditions": [{"condition": "minecraft:survives_explosion"}],
+        "entries": [{"type": "minecraft:item", "name": f"{NS}:{chest}"}]}]})
+    write(od / "horizon" / "menu" / f"{chest}.json", {"slots": slots})
+    lang[f"block.{NS}.{chest}"] = lang[f"item.{NS}.{chest}"] = lang[f"container.{NS}.{chest}"] = name
+lang[f"block.{NS}.kappa_cell"] = lang[f"item.{NS}.kappa_cell"] = "Kappa Cell"
+lang[f"container.{NS}.kappa_cell"] = "Kappa Cell"
+
+# ---- Kappa pipes, after Pipez: six-way pipe blocks (chorus plant's PipeBlock), 6 pixels across.
+# What they pull from and where it goes is the code's (`mod/src/pipes.rs`). ----
+CONTAINERS = ["minecraft:chest", "minecraft:trapped_chest", "minecraft:barrel", "minecraft:furnace",
+              "minecraft:blast_furnace", "minecraft:smoker", "minecraft:hopper", "minecraft:dropper",
+              "minecraft:dispenser", "minecraft:brewing_stand", "minecraft:crafter", "#minecraft:shulker_boxes"]
+CONTAINERS += [f"{NS}:{c[0]}" for c in CHESTS]
+PIPES = [
+    ("kappa_energy_pipe", "Kappa Energy Pipe", [f"{NS}:kappa_cell", f"{NS}:kappa_boiler", f"{NS}:doll_charger", f"{NS}:moisture_turbine", f"{NS}:metallurgic_infuser"]),
+    ("kappa_item_pipe", "Kappa Item Pipe", [f"{NS}:kappa_extractor", f"{NS}:kappa_boiler", f"{NS}:metallurgic_infuser"] + CONTAINERS),
+    ("kappa_gas_pipe", "Kappa Gas Pipe", [f"{NS}:kappa_boiler", f"{NS}:moisture_turbine", "minecraft:furnace", "minecraft:blast_furnace", "minecraft:smoker"]),
+    # The Kappa Terminal's network cable joins it to containers (`mod/src/terminal.rs`).
+    ("kappa_network_cable", "Kappa Network Cable", [f"{NS}:kappa_terminal", f"{NS}:metallurgic_infuser"] + CONTAINERS),
+]
+for pipe, name, joins in PIPES:
+    write(od / "tags" / "block" / f"{pipe}_joins.json", {"replace": False, "values": joins})
+    write(od / "horizon" / "block" / f"{pipe}.json", {
+        "template": "minecraft:chorus_plant",
+        "connects_to": f"#{NS}:{pipe}_joins",
+        "thickness": 6,
+        "properties": {"hardness": 0.5, "explosion_resistance": 3.0, "sounds": "minecraft:iron_block"},
+        "item": True,
+    })
+    tex = {"pipe": f"{NS}:block/{pipe}", "particle": f"{NS}:block/{pipe}"}
+    every = ("north", "south", "east", "west", "up", "down")
+    write(oa / "models" / "block" / f"{pipe}_core.json", {"parent": "minecraft:block/block", "textures": tex, "elements": [
+        {"from": [5, 5, 5], "to": [11, 11, 11], "faces": {f: {"uv": [5, 5, 11, 11], "texture": "#pipe"} for f in every}}]})
+    # An arm to the north; the blockstate turns it to each joined side, as vanilla's chorus plant.
+    arm = {f: {"uv": [0, 5, 5, 11], "texture": "#pipe"} for f in ("east", "west")}
+    arm.update({f: {"uv": [5, 0, 11, 5], "texture": "#pipe"} for f in ("up", "down")})
+    arm["north"] = {"uv": [5, 5, 11, 11], "texture": "#pipe", "cullface": "north"}
+    write(oa / "models" / "block" / f"{pipe}_side.json", {"parent": "minecraft:block/block", "textures": tex,
+          "elements": [{"from": [5, 5, 0], "to": [11, 11, 5], "faces": arm}]})
+    # In hand: a straight length of pipe.
+    straight = {f: {"uv": [0, 5, 16, 11], "texture": "#pipe"} for f in ("north", "south", "up", "down")}
+    straight.update({f: {"uv": [5, 5, 11, 11], "texture": "#pipe"} for f in ("east", "west")})
+    write(oa / "models" / "item" / f"{pipe}.json", {"parent": "minecraft:block/block", "textures": tex,
+          "elements": [{"from": [0, 5, 5], "to": [16, 11, 11], "faces": straight}]})
+    write(oa / "items" / f"{pipe}.json", {"model": {"type": "minecraft:model", "model": f"{NS}:item/{pipe}"}})
+    turns = {"north": {}, "east": {"y": 90}, "south": {"y": 180}, "west": {"y": 270}, "up": {"x": 270}, "down": {"x": 90}}
+    write(oa / "blockstates" / f"{pipe}.json", {"multipart": [{"apply": {"model": f"{NS}:block/{pipe}_core"}}] + [
+        {"when": {side: "true"}, "apply": {"model": f"{NS}:block/{pipe}_side", **t}} for side, t in turns.items()]})
+    write(od / "loot_table" / "blocks" / f"{pipe}.json", {"type": "minecraft:block", "pools": [{
+        "rolls": 1, "conditions": [{"condition": "minecraft:survives_explosion"}],
+        "entries": [{"type": "minecraft:item", "name": f"{NS}:{pipe}"}]}]})
+    lang[f"block.{NS}.{pipe}"] = lang[f"item.{NS}.{pipe}"] = name
+
+write(out / "data" / "minecraft" / "tags" / "block" / "mineable" / "pickaxe.json",
+      {"replace": False, "values": [f"{NS}:{b[0]}" for b in BLOCKS] + [f"{NS}:doll_charger", f"{NS}:kappa_cell"] + [f"{NS}:{p[0]}" for p in PIPES]
+       + [f"{NS}:{c[0]}" for c in CHESTS]})
+
+# ---- Items: id, name, stack size, rarity ----
+ITEMS = [
+    ("fairy_jar", "Fairy Jar", 16, "common"),
+    ("jar_of_fairy", "Jar of Fairies", 1, "uncommon"),
+    ("gensokyo_bloom", "Gensokyo Bloom", 64, "rare"),
+    ("fairy_milk", "Fairy Milk", 64, "common"),
+    ("bloom_nectar", "Bloom Nectar", 64, "rare"),
+    ("kappa_wrench", "Kappa Wrench", 1, "common"),
+    ("kappa_alloy", "Kappa Alloy", 64, "common"),
+    ("upgraded_kappa_alloy", "Upgraded Kappa Alloy", 64, "uncommon"),
+    ("wood_to_iron_chest_upgrade", "Wood to Iron Chest Upgrade", 64, "common"),
+    ("iron_to_gold_chest_upgrade", "Iron to Gold Chest Upgrade", 64, "common"),
+    ("gold_to_diamond_chest_upgrade", "Gold to Diamond Chest Upgrade", 64, "common"),
+    ("diamond_to_obsidian_chest_upgrade", "Diamond to Obsidian Chest Upgrade", 64, "common"),
+    ("netherite_chest_upgrade", "Obsidian to Netherite Chest Upgrade", 64, "uncommon"),
+]
+# The upgrades' textures are Iron Chests' own (art/ironchest/item/).
+UPGRADE_TEXTURES = {"wood_to_iron_chest_upgrade": "wood_iron_upgrade", "iron_to_gold_chest_upgrade": "iron_gold_upgrade",
+                    "gold_to_diamond_chest_upgrade": "gold_diamond_upgrade",
+                    "diamond_to_obsidian_chest_upgrade": "diamond_obsidian_upgrade",
+                    "netherite_chest_upgrade": "diamond_netherite_upgrade"}
+for item, name, stack, rarity in ITEMS:
+    write(od / "horizon" / "item" / f"{item}.json", {
+        "template": "minecraft:paper", "max_stack_size": stack, "rarity": rarity,
+        "components": {"minecraft:item_name": {"translate": f"item.{NS}.{item}"}},
+    })
+    write(oa / "items" / f"{item}.json", {"model": {"type": "minecraft:model", "model": f"{NS}:item/{item}"}})
+    texture = UPGRADE_TEXTURES.get(item, item)
+    write(oa / "models" / "item" / f"{item}.json", {"parent": "minecraft:item/generated", "textures": {"layer0": f"{NS}:item/{texture}"}})
+    lang[f"item.{NS}.{item}"] = name
+
+# ---- The Fairy Jar set down: a glass jar whose block entity draws its fairies ----
+sys.path.insert(0, str(HERE / "art"))
+import jar_models  # noqa: E402
+
+JAR = "fairy_jar_block"
+write(od / "horizon" / "block" / f"{JAR}.json", {
+    "template": "minecraft:glass",
+    "properties": {"hardness": 0.3, "explosion_resistance": 0.3, "sounds": "minecraft:glass"},
+    "item": False,
+    "shapes": {"default": [[0.1875, 0, 0.1875, 0.8125, 0.875, 0.8125]]},
+})
+jar_textures = {"glass": f"{NS}:block/fairy_jar_glass", "cork": f"{NS}:block/fairy_jar_cork",
+                "particle": f"{NS}:block/fairy_jar_glass"}
+write(oa / "models" / "block" / f"{JAR}.json",
+      {"parent": "minecraft:block/block", "textures": jar_textures, "elements": jar_models.jar_elements()})
+write(oa / "blockstates" / f"{JAR}.json", {"variants": {"": {"model": f"{NS}:block/{JAR}"}}})
+lang[f"block.{NS}.{JAR}"] = "Jar of Fairies"
+# (No loot table: breaking it drops the jar with its fairies, from the code.)
+
+# The empty jar in hand is the jar block; a full one shows its fairy, by the kind it holds.
+write(oa / "items" / "fairy_jar.json", {"model": {"type": "minecraft:model", "model": f"{NS}:block/{JAR}"}})
+snap = jar_models.snapshot()
+(oa / "textures" / "block" / "fairy").mkdir(parents=True, exist_ok=True)
+cases = []
+for kind, f in snap["fairies"].items():
+    shutil.copyfile(HERE / "art" / "fairies" / f"{kind}.png", oa / "textures" / "block" / "fairy" / f"{kind}.png")
+    model = f"{NS}:item/jar_of_fairy/{kind}"
+    write(oa / "models" / "item" / "jar_of_fairy" / f"{kind}.json", {
+        "parent": "minecraft:block/block",
+        "textures": {**jar_textures, "fairy": f"{NS}:block/fairy/{kind}"},
+        "elements": jar_models.fairy_elements(snap["models"][f["model"]]) + jar_models.jar_elements(),
+    })
+    cases.append({"when": kind, "model": {"type": "minecraft:model", "model": model}})
+write(oa / "items" / "jar_of_fairy.json", {"model": {
+    "type": "minecraft:select", "property": "minecraft:custom_model_data", "index": 0, "cases": cases,
+    # A jar from before jars held kinds holds one Fairy.
+    "fallback": {"type": "minecraft:model", "model": f"{NS}:item/jar_of_fairy/fairy"},
+}})
+
+# ---- Recipes ----
+def shaped(result, pattern, key, count=1):
+    write(od / "recipe" / f"{result}.json", {
+        "type": "minecraft:crafting_shaped", "category": "misc", "pattern": pattern, "key": key,
+        "result": {"id": f"{NS}:{result}", "count": count},
+    })
+
+
+I, R = "minecraft:iron_ingot", "minecraft:redstone"
+shaped("fairy_jar", ["GNG", "G G", "GGG"], {"G": "minecraft:glass", "N": "minecraft:iron_nugget"}, 2)
+shaped("kappa_extractor", ["IGI", "IPI", "IRI"], {"I": I, "G": "minecraft:glass", "P": "minecraft:piston", "R": R})
+shaped("kappa_boiler", ["III", "IFI", "IRI"], {"I": I, "F": "minecraft:furnace", "R": R})
+shaped("moisture_turbine", ["III", "BRB", "III"], {"I": I, "B": "minecraft:bucket", "R": R})
+shaped("metallurgic_infuser", ["IFI", "RBR", "IFI"], {"I": I, "F": "minecraft:furnace", "R": R, "B": "minecraft:iron_block"})
+# Kappa Alloy: an iron ingot and a gold ingot, in any order.
+write(od / "recipe" / "kappa_alloy.json", {
+    "type": "minecraft:crafting_shapeless", "category": "misc",
+    "ingredients": ["minecraft:iron_ingot", "minecraft:gold_ingot"],
+    "result": {"id": f"{NS}:kappa_alloy", "count": 1},
+})
+# The Nitori Doll (Alice Dolls) is crafted from Upgraded Kappa Alloy round a doll core, the way
+# Alice Dolls crafts its dolls. Without Alice Dolls the game skips this recipe.
+write(od / "recipe" / "nitori_doll.json", {
+    "type": "minecraft:crafting_shaped", "category": "misc", "pattern": ["UWU", "WHW", "UWU"],
+    "key": {"U": f"{NS}:upgraded_kappa_alloy", "W": "#minecraft:wool", "H": "alice_dolls:doll_core"},
+    "result": {"id": "alice_dolls:nitori_doll"},
+})
+shaped("kappa_cell", ["GRG", "RDR", "GRG"], {"G": "minecraft:gold_ingot", "R": "minecraft:redstone_block", "D": "minecraft:diamond"})
+shaped("kappa_energy_pipe", ["IRI"], {"I": I, "R": R}, 8)
+shaped("kappa_item_pipe", ["IAI"], {"I": I, "A": f"{NS}:kappa_alloy"}, 16)
+shaped("kappa_gas_pipe", ["IBI"], {"I": I, "B": "minecraft:bucket"}, 8)
+shaped("kappa_wrench", ["I I", " G ", " I "], {"I": I, "G": "minecraft:green_dye"})
+# Chest upgrades: eight of the tier's material round an Upgraded Kappa Alloy.
+for upgrade, material in (("wood_to_iron_chest_upgrade", I), ("iron_to_gold_chest_upgrade", "minecraft:gold_ingot"),
+                          ("gold_to_diamond_chest_upgrade", "minecraft:diamond"),
+                          ("diamond_to_obsidian_chest_upgrade", "minecraft:obsidian"),
+                          ("netherite_chest_upgrade", "minecraft:netherite_ingot")):
+    shaped(upgrade, ["MMM", "MUM", "MMM"], {"M": material, "U": f"{NS}:upgraded_kappa_alloy"})
+shaped("kappa_terminal", ["IGI", "ACA", "IRI"], {"I": I, "G": "minecraft:glass", "A": f"{NS}:kappa_alloy", "C": "minecraft:chest", "R": R})
+shaped("kappa_network_cable", [" A ", "RGR", " A "], {"A": f"{NS}:kappa_alloy", "R": R, "G": "minecraft:glass"}, 8)
+shaped("doll_charger", ["GAG", "IRI", "III"], {"G": "minecraft:gold_ingot", "A": "minecraft:golden_apple", "I": I, "R": R})
+
+write(od / "horizon" / "creative_tab" / "kappa_tech.json", {
+    "title": "Kappa Tech", "icon": f"{NS}:kappa_boiler",
+    "items": [f"{NS}:{b[0]}" for b in BLOCKS] + [f"{NS}:doll_charger", f"{NS}:kappa_cell"] + [f"{NS}:{p[0]}" for p in PIPES]
+             + [f"{NS}:{c[0]}" for c in CHESTS] + [f"{NS}:{i[0]}" for i in ITEMS],
+})
+lang[f"itemGroup.{NS}.kappa_tech"] = "Kappa Tech"
+write(oa / "lang" / "en_us.json", lang)
+print("wrote", out / "assets", "and", out / "data")

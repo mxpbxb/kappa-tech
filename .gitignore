@@ -1,0 +1,12 @@
+target/
+Cargo.lock
+*.hmod
+*.hnmod
+release/
+content/
+__pycache__/
+mod/.horizon/
+mod/assets/
+mod/data/
+sdk-old-*/
+alice-patch/
