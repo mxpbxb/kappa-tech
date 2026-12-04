@@ -1,8 +1,11 @@
 //! This mod's recipes, written by gen_content.py: handed to the server's data load
 //! (`data_pack_files`) and their type sent to the clients (`datapack_sync`) for JEI.
 
-/// The recipe types the server sends its Horizon clients.
-pub const SYNCED_TYPES: &[&str] = &["minecraft:crafting"];
+/// The recipe types the server sends its Horizon clients: the real type names (there is no
+/// `minecraft:crafting` recipe), every one the installed mods' recipes use. A client that
+/// gets a type rebuilds it from the server's recipes only, so a type left out keeps the
+/// client's own and one named wrongly lost every mod's recipes from JEI (0.4.0).
+pub const SYNCED_TYPES: &[&str] = &["minecraft:crafting_shaped", "minecraft:crafting_shapeless", "minecraft:crafting_transmute", "minecraft:smelting", "minecraft:blasting", "minecraft:smoking", "minecraft:campfire_cooking", "minecraft:stonecutting", "minecraft:smithing_transform", "minecraft:smithing_trim", "arcadiandream:ritual_crafting"];
 
 /// `recipe/<namespace>:<path>` and the recipe's JSON.
 pub const FILES: &[(&str, &str)] = &[
