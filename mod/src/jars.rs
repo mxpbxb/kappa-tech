@@ -211,7 +211,7 @@ pub fn click_block(host: &mut dyn ServerHost, click: &mod_api::BlockClick<'_>) -
                     host,
                     player,
                     format!(
-                        "A jar of {} ({}): {milk} Fairy Milk every {secs}s on a Kappa Boiler. Sneak to take it up",
+                        "A jar of {} ({}): {milk} Fairy Milk every {secs}s in a Kappa Extractor. Sneak to take it up",
                         fairy.count_name(count),
                         fairy.rarity.name()
                     ),

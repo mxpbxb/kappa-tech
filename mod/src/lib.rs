@@ -2,11 +2,11 @@
 //! the Touhou mods. MIT licensed.
 //!
 //! Catch Touhou Mobs' fairies in a Fairy Jar (right-click one with the jar): a jar holds up to
-//! eight fairies of one kind, and no other mob. Set a jar down and its fairies float in it; set
-//! on a Kappa Boiler, they are milked into it (Fairy Milk by the fairies' rarity and number). The
-//! boiler also burns the rare Gensokyo Bloom, which Alice's Yuuka and Wakasagi dolls sometimes
-//! find at their work, for a lot of power. It heats with burning furnaces on gas pipes, lava
-//! buckets and fire charges or, with none, its own power. Its power goes
+//! eight fairies of one kind, and no other mob. Set a jar down and its fairies float in it. The
+//! Kappa Extractor milks a jar (Fairy Milk by the fairies' rarity and number, and the jar back
+//! with them in it) and presses the rare Gensokyo Bloom, which Alice's Yuuka and Wakasagi dolls
+//! sometimes find at their work, into Bloom Nectar. The Kappa Boiler heats both into power, with
+//! heat from lava buckets and fire charges or, with neither, from its own power. Its power goes
 //! into the Kappa Cells and Doll Chargers beside it (and other mods' energy blocks), and a Doll
 //! Charger looks after the Alice dolls near it: Alice Dolls heals them and their love grows.
 //!
@@ -52,9 +52,12 @@ const DOLL_OWNER_TAG: &str = "alice_dolls.owner.";
 pub fn tooltip_for(item: &str) -> Option<&'static str> {
     Some(match item {
         FAIRY_JAR => "Right-click a fairy of Touhou Mobs to catch it: up to 8 of one kind",
-        JAR_OF_FAIRY => "Set it on a Kappa Boiler: its fairies are milked into it",
-        BLOOM => "A rare flower Yuuka and Wakasagi dolls find. Burn it in a Kappa Boiler: 6,000 FE, no steam",
-        BOILER => "A Fairy Jar on top milks into it: steam and a little power. Burns Gensokyo Blooms for 6,000 FE. Heat: burning furnaces on gas pipes, lava, fire charges, or FE",
+        JAR_OF_FAIRY => "Fairies, ready for the Kappa Extractor",
+        BLOOM => "A rare flower Yuuka and Wakasagi dolls find at their work",
+        FAIRY_MILK => "Boil it in a Kappa Boiler: 150 FE and 1,000 mB of steam",
+        NECTAR => "Boil it in a Kappa Boiler: 6,000 FE, no steam. Pays even heated with power",
+        EXTRACTOR => "Milks fairies in jars and presses Gensokyo Blooms. Needs no power",
+        BOILER => "Boils Fairy Milk and Bloom Nectar into steam and a little power. Heat: burning furnaces on gas pipes, lava, fire charges, or FE. A Fairy Jar on top milks into it",
         CELL => "Holds 6,400,000 FE, as an Advanced Energy Cube",
         infuser::INFUSER => "Infuses items, as Mekanism's: Kappa Alloy and diamonds make Upgraded Kappa Alloy. 20 FE a tick",
         infuser::KAPPA_ALLOY => "Crafted from iron and gold. Infuse it with diamond for Upgraded Kappa Alloy",
@@ -65,6 +68,11 @@ pub fn tooltip_for(item: &str) -> Option<&'static str> {
         GAS_PIPE => "Joins burning furnaces, blast furnaces and smokers to Kappa Boilers, which they heat for nothing, and boilers to Moisture Turbines",
         TURBINE => "Turns a Kappa Boiler's steam into power (beside it or on gas pipes). Each side in water gives a little power too",
         WRENCH => "Right-click a block beside a pipe: the pipes pull from it, or stop. On a pipe: what it joins",
+        "kappa_tech:basic_pipe_upgrade" => "Use it on a block the pipes pull from: 16,384 FE a tick, 16 items every 10 ticks",
+        "kappa_tech:improved_pipe_upgrade" => "Use it on a block the pipes pull from: 32,768 FE a tick, 16 items every 5 ticks",
+        "kappa_tech:advanced_pipe_upgrade" => "Use it on a block the pipes pull from: 65,536 FE a tick, 32 items every 5 ticks",
+        "kappa_tech:ultimate_pipe_upgrade" => "Use it on a block the pipes pull from: 131,072 FE a tick, 64 items a tick",
+        "kappa_tech:infinity_pipe_upgrade" => "Use it on a block the pipes pull from: all the power and 4,096 items a tick. Creative only",
         terminal::TERMINAL => "Shows every container its Network Cables reach (and those beside it) as one store: search, sort, take and put away, and craft from it. JEI's + fills the grid from it",
         terminal::CABLE => "Joins chests and other containers to a Kappa Terminal",
         "kappa_tech:iron_chest" => "54 slots. Upgrade it in place with an Iron to Gold Chest Upgrade",
@@ -85,6 +93,9 @@ const TOOLTIP_ITEMS: &[&str] = &[
     FAIRY_JAR,
     JAR_OF_FAIRY,
     BLOOM,
+    FAIRY_MILK,
+    NECTAR,
+    EXTRACTOR,
     BOILER,
     TURBINE,
     CELL,
@@ -93,6 +104,11 @@ const TOOLTIP_ITEMS: &[&str] = &[
     ITEM_PIPE,
     GAS_PIPE,
     WRENCH,
+    "kappa_tech:basic_pipe_upgrade",
+    "kappa_tech:improved_pipe_upgrade",
+    "kappa_tech:advanced_pipe_upgrade",
+    "kappa_tech:ultimate_pipe_upgrade",
+    "kappa_tech:infinity_pipe_upgrade",
     infuser::INFUSER,
     infuser::KAPPA_ALLOY,
     infuser::UPGRADED_ALLOY,
@@ -164,7 +180,7 @@ fn middle(pos: [i32; 3]) -> [f64; 3] {
     pos.map(|v| f64::from(v) + 0.5)
 }
 
-fn stack_of(host: &dyn Host, item: &str) -> Option<ItemStack> {
+pub(crate) fn stack_of(host: &dyn Host, item: &str) -> Option<ItemStack> {
     let key = host.item_key(&mod_api::Identifier::parse(item).ok()?)?;
     ItemStack::new(key, 1)
 }
@@ -210,7 +226,7 @@ fn sound(host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3], sound: &str,
 
 /// Takes one `item` from the acting player's main hand: whether it was there to take. Creative
 /// players keep theirs.
-fn take_from_hand(host: &mut dyn ServerHost, player: u128, hand: Hand) -> bool {
+pub(crate) fn take_from_hand(host: &mut dyn ServerHost, player: u128, hand: Hand) -> bool {
     let place = ItemPlace::PlayerHand { player, hand };
     let Some(stack) = place.stack(host) else { return false };
     if host.player(player).and_then(|p| p.has_infinite_materials(host)) == Some(true) {
@@ -221,7 +237,7 @@ fn take_from_hand(host: &mut dyn ServerHost, player: u128, hand: Hand) -> bool {
 }
 
 /// Hands one `item` to `player`, into the first room; dropped at their feet when there is none.
-fn give(host: &mut dyn ServerHost, player: u128, item: &str) {
+pub(crate) fn give(host: &mut dyn ServerHost, player: u128, item: &str) {
     let Some(stack) = stack_of(host, item) else { return };
     let resource = ItemResource::of(&stack);
     let given = host
@@ -392,7 +408,9 @@ fn second(host: &mut dyn ServerHost) {
     for &i in &loaded {
         let m = &mut store.machines[i];
         let was = (m.power, m.heat, m.made, m.steam, m.queue.len(), m.working.clone());
-        m.second();
+        for item in m.second() {
+            drops.push((m.dimension.clone(), m.pos, item));
+        }
         if was != (m.power, m.heat, m.made, m.steam, m.queue.len(), m.working.clone()) {
             *dirty = true;
         }
@@ -421,7 +439,13 @@ fn second(host: &mut dyn ServerHost) {
     // indices hold).
     for &i in gone.iter().rev() {
         let m = store.machines.remove(i);
-        for item in m.queue {
+        let mut items = m.queue;
+        if m.kind == Kind::Extractor
+            && let Some((item, _)) = m.working
+        {
+            items.push(item);
+        }
+        for item in items {
             drops.push((m.dimension.clone(), m.pos, item));
         }
         *dirty = true;
@@ -442,7 +466,7 @@ fn second(host: &mut dyn ServerHost) {
             pipes::machine_in(host, level, &dim, pos);
         }
     }
-    // The same items from the same machine drop as one stack.
+    // The same items from the same machine drop as one stack (a jar's milk).
     let mut grouped: Vec<((String, [i32; 3], String), u32)> = Vec::new();
     for d in drops {
         match grouped.iter_mut().find(|(g, _)| *g == d) {
@@ -453,6 +477,11 @@ fn second(host: &mut dyn ServerHost) {
     for ((dim, pos, item), count) in grouped {
         let Some(level) = level_of(host, &dim) else { continue };
         drop_on(host, level, pos, &item, count);
+        match item.as_str() {
+            FAIRY_MILK => sound(host, level, pos, "minecraft:entity.cow.milk", 0.8, 1.4),
+            NECTAR => sound(host, level, pos, "minecraft:block.honey_block.slide", 0.8, 1.2),
+            _ => {}
+        }
     }
 }
 
@@ -500,13 +529,13 @@ fn click_machine(host: &mut dyn ServerHost, event: &mut RightClickBlockEvent<'_>
         (s.machines[i].accepts(&item), false)
     });
     if accepts != Some(true) {
-        if kind == Kind::Boiler {
-            let why = if boil(&item).is_some() {
-                "The Kappa Boiler is full"
-            } else if heat_of(&item).is_some() {
-                "The Kappa Boiler is as hot as it gets"
-            } else {
-                "The Kappa Boiler takes Gensokyo Blooms, lava buckets and fire charges. Set a Fairy Jar on top to milk it in"
+        if matches!(kind, Kind::Extractor | Kind::Boiler) {
+            let why = match kind {
+                Kind::Extractor if extract(&item).is_some() => "The Kappa Extractor is full",
+                Kind::Extractor => "The Kappa Extractor takes Jars of Fairies and Gensokyo Blooms",
+                _ if boil(&item).is_some() => "The Kappa Boiler is full",
+                _ if heat_of(&item).is_some() => "The Kappa Boiler is as hot as it gets",
+                _ => "The Kappa Boiler takes Fairy Milk, Bloom Nectar, lava buckets and fire charges",
             };
             action_bar(host, uuid, why);
             return Flow::Cancel;
@@ -631,6 +660,7 @@ impl mod_api::Hooks for Mod {
     fn right_click_block(&self, host: HostSide<'_>, event: &mut RightClickBlockEvent<'_>) -> Flow {
         let HostSide::Server(host) = host else { return Flow::Continue };
         let handled = pipes::wrench_click(host, event.click).is_some()
+            || pipes::upgrade_click(host, event.click).is_some()
             || cell::click_block(host, event.click).is_some()
             || infuser::click_block(host, event.click).is_some()
             || chests::click_block(host, event.click).is_some()
@@ -720,9 +750,7 @@ impl mod_api::Hooks for Mod {
         let tick = TICKS.fetch_add(1, Ordering::Relaxed);
         pipes::energy_tick(host);
         terminal::tick(host, tick);
-        if tick % pipes::ITEM_EVERY == 0 {
-            pipes::item_tick(host);
-        }
+        pipes::item_tick(host, tick);
         if tick % 20 == 0 {
             second(host);
         }

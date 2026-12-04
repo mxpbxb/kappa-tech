@@ -263,20 +263,19 @@ def main():
     for png in sorted((ic / "item").glob("*.png")):
         i.mkdir(parents=True, exist_ok=True)
         (i / png.name).write_bytes(png.read_bytes())
-    save(wrench(), i / "kappa_wrench.png")
     # The user's own drawings (art/user/): the Kappa Cell, the boiler's face and the Kappa casing's
     # side, bottom and top, which other blocks share.
     for drawn in sorted((Path(__file__).resolve().parent / "user").glob("*.png")):
         (b / drawn.name).write_bytes(drawn.read_bytes())
     # Item textures made from others' art (art/user/items/): the Kappa Alloys, from Touhou Items'
-    # star.
+    # star; the wrench and pipe upgrades from Pipez's and the bloom, milk and nectar from
+    # Botania's (art/kappa_items.py makes them).
     for drawn in sorted((Path(__file__).resolve().parent / "user" / "items").glob("*.png")):
         (i / drawn.name).write_bytes(drawn.read_bytes())
     save(jar_glass(), b / "fairy_jar_glass.png")
     save(jar_cork(), b / "fairy_jar_cork.png")
     save(jar(), i / "fairy_jar.png")
     save(jar(glow=(255, 240, 160)), i / "jar_of_fairy.png")
-    save(bloom(), i / "gensokyo_bloom.png")
 
 
 if __name__ == "__main__":

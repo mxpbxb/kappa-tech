@@ -1,5 +1,5 @@
 """Writes the `assets/` and `data/` of the mod `kappa_tech` (in `mod/`): the Kappa machines'
-blocks, the jars and the flower, their art (drawn by art/make_art.py), recipes and
+blocks, the jars, the flower and the extracts, their art (drawn by art/make_art.py), recipes and
 names.
 
 usage: gen_content.py
@@ -31,6 +31,7 @@ lang = {}
 
 # ---- Blocks: id, name, front texture or None (a block the same all round), light ----
 BLOCKS = [
+    ("kappa_extractor", "Kappa Extractor", "front", 0),
     ("kappa_boiler", "Kappa Boiler", "front", 7),
     ("moisture_turbine", "Moisture Turbine", "front", 0),
     ("metallurgic_infuser", "Metallurgic Infuser", "front", 0),
@@ -42,6 +43,7 @@ CASING = {"south": f"{NS}:block/kappa_casing_side", "east": f"{NS}:block/kappa_c
           "west": f"{NS}:block/kappa_casing_side", "up": f"{NS}:block/kappa_casing_top",
           "down": f"{NS}:block/kappa_casing_bottom", "particle": f"{NS}:block/kappa_casing_side"}
 DRAWN = {
+    "kappa_extractor": {**CASING, "north": f"{NS}:block/kappa_extractor_front"},
     "kappa_boiler": {**CASING, "north": f"{NS}:block/kappa_boiler_front"},
     "moisture_turbine": {**CASING, "north": f"{NS}:block/moisture_turbine_front"},
     "metallurgic_infuser": {**CASING, "north": f"{NS}:block/metallurgic_infuser_front"},
@@ -184,7 +186,7 @@ CONTAINERS = ["minecraft:chest", "minecraft:trapped_chest", "minecraft:barrel", 
 CONTAINERS += [f"{NS}:{c[0]}" for c in CHESTS]
 PIPES = [
     ("kappa_energy_pipe", "Kappa Energy Pipe", [f"{NS}:kappa_cell", f"{NS}:kappa_boiler", f"{NS}:doll_charger", f"{NS}:moisture_turbine", f"{NS}:metallurgic_infuser"]),
-    ("kappa_item_pipe", "Kappa Item Pipe", [f"{NS}:kappa_boiler", f"{NS}:metallurgic_infuser"] + CONTAINERS),
+    ("kappa_item_pipe", "Kappa Item Pipe", [f"{NS}:kappa_extractor", f"{NS}:kappa_boiler", f"{NS}:metallurgic_infuser"] + CONTAINERS),
     ("kappa_gas_pipe", "Kappa Gas Pipe", [f"{NS}:kappa_boiler", f"{NS}:moisture_turbine", "minecraft:furnace", "minecraft:blast_furnace", "minecraft:smoker"]),
     # The Kappa Terminal's network cable joins it to containers (`mod/src/terminal.rs`).
     ("kappa_network_cable", "Kappa Network Cable", [f"{NS}:kappa_terminal", f"{NS}:metallurgic_infuser"] + CONTAINERS),
@@ -269,7 +271,14 @@ ITEMS = [
     ("fairy_jar", "Fairy Jar", 16, "common"),
     ("jar_of_fairy", "Jar of Fairies", 1, "uncommon"),
     ("gensokyo_bloom", "Gensokyo Bloom", 64, "rare"),
+    ("fairy_milk", "Fairy Milk", 64, "common"),
+    ("bloom_nectar", "Bloom Nectar", 64, "rare"),
     ("kappa_wrench", "Kappa Wrench", 1, "common"),
+    ("basic_pipe_upgrade", "Basic Pipe Upgrade", 16, "common"),
+    ("improved_pipe_upgrade", "Improved Pipe Upgrade", 16, "uncommon"),
+    ("advanced_pipe_upgrade", "Advanced Pipe Upgrade", 16, "rare"),
+    ("ultimate_pipe_upgrade", "Ultimate Pipe Upgrade", 16, "epic"),
+    ("infinity_pipe_upgrade", "Infinity Pipe Upgrade", 16, "epic"),
     ("kappa_alloy", "Kappa Alloy", 64, "common"),
     ("upgraded_kappa_alloy", "Upgraded Kappa Alloy", 64, "uncommon"),
     ("wood_to_iron_chest_upgrade", "Wood to Iron Chest Upgrade", 64, "common"),
@@ -342,6 +351,7 @@ def shaped(result, pattern, key, count=1):
 
 I, R = "minecraft:iron_ingot", "minecraft:redstone"
 shaped("fairy_jar", ["GNG", "G G", "GGG"], {"G": "minecraft:glass", "N": "minecraft:iron_nugget"}, 2)
+shaped("kappa_extractor", ["IGI", "IPI", "IRI"], {"I": I, "G": "minecraft:glass", "P": "minecraft:piston", "R": R})
 shaped("kappa_boiler", ["III", "IFI", "IRI"], {"I": I, "F": "minecraft:furnace", "R": R})
 shaped("moisture_turbine", ["III", "BRB", "III"], {"I": I, "B": "minecraft:bucket", "R": R})
 shaped("metallurgic_infuser", ["IFI", "RBR", "IFI"], {"I": I, "F": "minecraft:furnace", "R": R, "B": "minecraft:iron_block"})
@@ -363,6 +373,13 @@ shaped("kappa_energy_pipe", ["IRI"], {"I": I, "R": R}, 8)
 shaped("kappa_item_pipe", ["IAI"], {"I": I, "A": f"{NS}:kappa_alloy"}, 16)
 shaped("kappa_gas_pipe", ["IBI"], {"I": I, "B": "minecraft:bucket"}, 8)
 shaped("kappa_wrench", ["I I", " G ", " I "], {"I": I, "G": "minecraft:green_dye"})
+# Pipe upgrades, as Pipez's are crafted, each from the one before; Kappa Alloy in the first and
+# Upgraded Kappa Alloy in the third. The Infinity Upgrade is creative only, as in Pipez.
+A, UA = f"{NS}:kappa_alloy", f"{NS}:upgraded_kappa_alloy"
+shaped("basic_pipe_upgrade", ["ANA", "NRN", "ANA"], {"A": A, "N": "minecraft:iron_nugget", "R": R})
+shaped("improved_pipe_upgrade", ["GRG", "RUR", "GRG"], {"G": "minecraft:gold_ingot", "R": R, "U": f"{NS}:basic_pipe_upgrade"})
+shaped("advanced_pipe_upgrade", ["DRD", "RUR", "DRD"], {"D": UA, "R": "minecraft:redstone_block", "U": f"{NS}:improved_pipe_upgrade"})
+shaped("ultimate_pipe_upgrade", ["NRN", "RUR", "NRN"], {"N": "minecraft:netherite_ingot", "R": "minecraft:redstone_block", "U": f"{NS}:advanced_pipe_upgrade"})
 # Chest upgrades: eight of the tier's material round an Upgraded Kappa Alloy.
 for upgrade, material in (("wood_to_iron_chest_upgrade", I), ("iron_to_gold_chest_upgrade", "minecraft:gold_ingot"),
                           ("gold_to_diamond_chest_upgrade", "minecraft:diamond"),
