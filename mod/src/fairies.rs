@@ -2,8 +2,8 @@
 //! fairies, how rare each is, and what milking a jar of them gives.
 //!
 //! A jar holds fairies of one kind only, up to [`JAR_MAX`]. The rarer the fairy (by how often
-//! Touhou Mobs spawns it), the more Fairy Milk each one gives and the sooner the Kappa Extractor
-//! has milked the jar.
+//! Touhou Mobs spawns it), the more Fairy Milk each one gives and the more often a jar set on a
+//! Kappa Boiler is milked into it.
 
 use crate::machines::JAR_OF_FAIRY;
 
@@ -48,7 +48,7 @@ impl Rarity {
         }
     }
 
-    /// The seconds a Kappa Extractor takes to milk a jar of them.
+    /// The seconds between milkings of a jar of them on a Kappa Boiler.
     pub fn seconds(self) -> u32 {
         match self {
             Self::Common => 6,
@@ -198,7 +198,7 @@ pub fn jar_lines(fairy: &Fairy, count: u32) -> Vec<String> {
     vec![
         format!("§7Holds {} ({count}/{JAR_MAX})", fairy.count_name(count)),
         format!("§7Rarity: {}{}", fairy.rarity.colour(), fairy.rarity.name()),
-        format!("§7Kappa Extractor: {milk} Fairy Milk every {secs}s"),
+        format!("§7On a Kappa Boiler: {milk} Fairy Milk every {secs}s"),
         "§8Right-click a block to set the jar down".to_owned(),
     ]
 }

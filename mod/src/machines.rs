@@ -2,18 +2,15 @@
 //! what a second of work does. Their power (FE) leaves and arrives through the game's energy
 //! (Kappa Cells, Kappa pipes and other mods' blocks): see `cell.rs` and `pipes.rs`.
 //!
-//! - Kappa Extractor: takes Jars of Fairy and Gensokyo Blooms, and after a few seconds gives back
-//!   Fairy Milk and an empty Fairy Jar, or Bloom Nectar. It needs no power.
-//! - Kappa Boiler: boils Fairy Milk and Bloom Nectar into steam and a little power. Each needs
-//!   heat to start. A burning furnace joined to it by a gas pipe heats it for nothing; lava
+//! - Kappa Boiler: boils Fairy Milk (milked into it by a Fairy Jar set on top) into steam and a
+//!   little power, and burns Gensokyo Blooms for a lot of power. Each needs heat to start. A burning furnace joined to it by a gas pipe heats it for nothing; lava
 //!   buckets and fire charges heat it too; and with none of those it heats with power (FE),
-//!   which costs more than boiling gives back. A Fairy Jar set on top is milked straight into it.
+//!   which costs more than boiling gives back.
 //! - Kappa Cell: holds 6,400,000 FE, as Mekanism's Advanced Energy Cube (`cell.rs`).
 //! - Doll Charger: spends power while Alice's dolls are near it; Alice Dolls heals them there and
 //!   their love grows.
 
 pub const NS: &str = "kappa_tech";
-pub const EXTRACTOR: &str = "kappa_tech:kappa_extractor";
 pub const BOILER: &str = "kappa_tech:kappa_boiler";
 pub const CELL: &str = "kappa_tech:kappa_cell";
 pub const ENERGY_PIPE: &str = "kappa_tech:kappa_energy_pipe";
@@ -26,27 +23,13 @@ pub const TURBINE: &str = "kappa_tech:moisture_turbine";
 pub const FAIRY_JAR: &str = "kappa_tech:fairy_jar";
 pub const JAR_OF_FAIRY: &str = "kappa_tech:jar_of_fairy";
 pub const BLOOM: &str = "kappa_tech:gensokyo_bloom";
+/// What a boiler boils, as its queue keeps it: milked into it by a jar on top. Not an item.
 pub const FAIRY_MILK: &str = "kappa_tech:fairy_milk";
+/// A Gensokyo Bloom in a boiler's queue from before blooms went in whole. Not an item.
 pub const NECTAR: &str = "kappa_tech:bloom_nectar";
 
 pub const LAVA_BUCKET: &str = "minecraft:lava_bucket";
 pub const FIRE_CHARGE: &str = "minecraft:fire_charge";
-
-/// What the extractor makes of an item, and how many seconds it takes. A jar of fairies (a jar
-/// code, see [`crate::fairies::jar_code`]) gives Fairy Milk by its fairies' rarity and how many
-/// it holds, and comes back with them still in it.
-pub fn extract(item: &str) -> Option<(Vec<String>, u32)> {
-    if let Some((fairy, count)) = crate::fairies::parse_jar(item) {
-        let (milk, secs) = crate::fairies::milking(fairy, count);
-        let mut out = vec![FAIRY_MILK.to_owned(); milk as usize];
-        out.push(crate::fairies::jar_code(fairy, count));
-        return Some((out, secs));
-    }
-    match item {
-        BLOOM => Some((vec![NECTAR.to_owned()], 8)),
-        _ => None,
-    }
-}
 
 /// What boiling one extract takes and gives: the heat it needs to start, then the power and steam
 /// each second, for `secs` seconds.
@@ -62,9 +45,9 @@ pub fn boil(item: &str) -> Option<Boil> {
     match item {
         // 150 FE and 1,000 mB of steam over 5 seconds, for 100 heat (400 FE heated with power).
         FAIRY_MILK => Some(Boil { heat: 100, fe: 30, steam: 200, secs: 5 }),
-        // The rare flower's: no steam, but 6,000 FE over 10 seconds for 500 heat, three times
+        // The rare flower: no steam, but 6,000 FE over 10 seconds for 500 heat, three times
         // the 2,000 FE heating it with power costs.
-        NECTAR => Some(Boil { heat: 500, fe: 600, steam: 0, secs: 10 }),
+        BLOOM | NECTAR => Some(Boil { heat: 500, fe: 600, steam: 0, secs: 10 }),
         _ => None,
     }
 }
@@ -106,7 +89,6 @@ pub const CHARGER_RANGE: f64 = 8.0;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Kind {
-    Extractor,
     Boiler,
     Charger,
     Turbine,
@@ -115,7 +97,6 @@ pub enum Kind {
 impl Kind {
     pub fn of_block(block: &str) -> Option<Self> {
         Some(match block {
-            EXTRACTOR => Self::Extractor,
             BOILER => Self::Boiler,
             CHARGER => Self::Charger,
             TURBINE => Self::Turbine,
@@ -125,7 +106,6 @@ impl Kind {
 
     pub fn block(self) -> &'static str {
         match self {
-            Self::Extractor => EXTRACTOR,
             Self::Boiler => BOILER,
             Self::Charger => CHARGER,
             Self::Turbine => TURBINE,
@@ -134,7 +114,6 @@ impl Kind {
 
     pub fn name(self) -> &'static str {
         match self {
-            Self::Extractor => "Kappa Extractor",
             Self::Boiler => "Kappa Boiler",
             Self::Charger => "Doll Charger",
             Self::Turbine => "Moisture Turbine",
@@ -144,7 +123,6 @@ impl Kind {
     /// The most power it holds.
     pub fn capacity(self) -> u32 {
         match self {
-            Self::Extractor => 0,
             Self::Boiler => 20_000,
             Self::Charger => 5_000,
             Self::Turbine => 20_000,
@@ -153,7 +131,6 @@ impl Kind {
 
     fn code(self) -> &'static str {
         match self {
-            Self::Extractor => "E",
             Self::Boiler => "H",
             Self::Charger => "C",
             Self::Turbine => "T",
@@ -162,7 +139,6 @@ impl Kind {
 
     fn from_code(code: &str) -> Option<Self> {
         Some(match code {
-            "E" => Self::Extractor,
             "H" => Self::Boiler,
             "T" => Self::Turbine,
             "C" => Self::Charger,
@@ -178,7 +154,7 @@ pub struct Machine {
     pub pos: [i32; 3],
     pub power: u32,
     pub heat: u32,
-    /// What waits to be extracted or heated, first first.
+    /// What waits to be boiled, first first.
     pub queue: Vec<String>,
     /// What it works on now, and the seconds left.
     pub working: Option<(String, u32)>,
@@ -203,7 +179,6 @@ impl Machine {
     /// Whether it takes `item` from a player's hand.
     pub fn accepts(&self, item: &str) -> bool {
         match self.kind {
-            Kind::Extractor => extract(item).is_some() && self.queue.len() < QUEUE_MAX,
             Kind::Boiler => {
                 (boil(item).is_some() && self.queue.len() < QUEUE_MAX)
                     || heat_of(item).is_some_and(|h| self.heat + h <= HEAT_MAX)
@@ -224,36 +199,13 @@ impl Machine {
         true
     }
 
-    /// A second of work: what an extractor has finished (to drop), nothing for the others.
-    pub fn second(&mut self) -> Vec<String> {
+    /// A second of work.
+    pub fn second(&mut self) {
         match self.kind {
-            Kind::Extractor => self.extractor_second(),
-            Kind::Boiler => {
-                self.boiler_second();
-                Vec::new()
-            }
-            Kind::Turbine => {
-                self.turbine_second();
-                Vec::new()
-            }
-            Kind::Charger => Vec::new(),
+            Kind::Boiler => self.boiler_second(),
+            Kind::Turbine => self.turbine_second(),
+            Kind::Charger => {}
         }
-    }
-
-    fn extractor_second(&mut self) -> Vec<String> {
-        if self.working.is_none() && !self.queue.is_empty() {
-            let item = self.queue.remove(0);
-            let secs = extract(&item).map_or(1, |(_, s)| s);
-            self.working = Some((item, secs));
-        }
-        let Some((item, left)) = &mut self.working else { return Vec::new() };
-        *left = left.saturating_sub(1);
-        if *left > 0 {
-            return Vec::new();
-        }
-        let out = extract(item).map_or_else(Vec::new, |(o, _)| o);
-        self.working = None;
-        out
     }
 
     fn boiler_second(&mut self) {
@@ -323,7 +275,7 @@ impl Machine {
     pub fn room(&self) -> u32 {
         match self.kind {
             Kind::Charger | Kind::Boiler => self.kind.capacity().saturating_sub(self.power),
-            Kind::Extractor | Kind::Turbine => 0,
+            Kind::Turbine => 0,
         }
     }
 
@@ -342,10 +294,6 @@ impl Machine {
     pub fn status(&self) -> String {
         let name = self.kind.name();
         match self.kind {
-            Kind::Extractor => {
-                let now = self.working.as_ref().map_or_else(|| "idle".to_owned(), |(i, s)| format!("{} ({s}s)", item_name(i)));
-                format!("{name}: {now}, {} waiting", self.queue.len())
-            }
             Kind::Boiler => {
                 let now = self.working.as_ref().map_or_else(|| "cold".to_owned(), |(i, _)| format!("boiling {}", item_name(i)));
                 format!(
@@ -394,9 +342,8 @@ pub fn item_name(item: &str) -> String {
         return format!("a jar of {}", fairy.count_name(count));
     }
     match item {
-        BLOOM => "Gensokyo Bloom",
+        BLOOM | NECTAR => "Gensokyo Bloom",
         FAIRY_MILK => "Fairy Milk",
-        NECTAR => "Bloom Nectar",
         other => other,
     }
     .to_owned()
@@ -526,44 +473,25 @@ mod tests {
     const OW: &str = "minecraft:overworld";
 
     #[test]
-    fn the_extractor_milks_a_fairy_and_gives_the_jar_back() {
-        let mut m = Machine::new(Kind::Extractor, OW, [0, 64, 0]);
-        // A jar from before jars held kinds is one common fairy: 1 milk in 6 seconds.
-        assert!(m.insert(JAR_OF_FAIRY));
+    fn the_boiler_burns_blooms_whole_and_takes_no_jars_or_dirt() {
+        let mut m = Machine::new(Kind::Boiler, OW, [0, 64, 0]);
+        assert!(!m.insert(JAR_OF_FAIRY));
+        assert!(!m.insert("minecraft:dirt"));
         assert!(m.insert(BLOOM));
-        assert!(!m.insert(FAIRY_MILK), "milk is not extracted again");
-        let mut out = Vec::new();
-        for _ in 0..14 {
-            out.extend(m.second());
+        m.heat = 500;
+        for _ in 0..10 {
+            m.second();
         }
-        let jar = "kappa_tech:jar_of_fairy|thmobs:fairy|1";
-        assert_eq!(out, [FAIRY_MILK, jar, NECTAR]);
-        assert!(!m.is_working());
-    }
-
-    #[test]
-    fn rare_fairies_are_milked_for_more_and_sooner() {
-        let mut m = Machine::new(Kind::Extractor, OW, [0, 64, 0]);
-        let jar = "kappa_tech:jar_of_fairy|thmobs:sunflower_fairy|2";
-        assert!(m.insert(jar));
-        let mut out = Vec::new();
-        for _ in 0..3 {
-            out.extend(m.second());
-        }
-        assert_eq!(out.iter().filter(|i| *i == FAIRY_MILK).count(), 10);
-        assert_eq!(out.last().map(String::as_str), Some(jar));
-        assert!(m.insert("kappa_tech:jar_of_fairy|thmobs:ice_fairy|8"));
-        assert!(!m.insert("kappa_tech:jar_of_fairy|minecraft:pig|1"));
+        assert_eq!((m.made, m.steam, m.is_working()), (6_000, 0, false));
+        // A bloom pressed into nectar before blooms went in whole still burns.
+        assert_eq!(boil(NECTAR), boil(BLOOM));
+        assert_eq!(item_name(NECTAR), "Gensokyo Bloom");
         assert_eq!(item_name("kappa_tech:jar_of_fairy|thmobs:ice_fairy|8"), "a jar of 8 Ice Fairies");
-    }
-
-    #[test]
-    fn the_extractor_takes_no_more_than_sixteen() {
-        let mut m = Machine::new(Kind::Extractor, OW, [0, 64, 0]);
-        for _ in 0..QUEUE_MAX {
+        for _ in 1..QUEUE_MAX {
             assert!(m.insert(BLOOM));
         }
-        assert!(!m.insert(BLOOM));
+        assert!(m.insert(BLOOM));
+        assert!(!m.insert(BLOOM), "no more than sixteen wait");
     }
 
     #[test]
@@ -584,7 +512,7 @@ mod tests {
     fn heating_milk_with_power_costs_more_than_boiling_gives_back_but_nectar_pays() {
         let milk = boil(FAIRY_MILK).unwrap();
         assert!(milk.fe * milk.secs < milk.heat * FE_PER_HEAT);
-        let nectar = boil(NECTAR).unwrap();
+        let nectar = boil(BLOOM).unwrap();
         assert_eq!((nectar.steam, nectar.fe * nectar.secs), (0, 6_000));
         assert!(nectar.fe * nectar.secs >= 3 * nectar.heat * FE_PER_HEAT);
         let mut m = Machine::new(Kind::Boiler, OW, [0, 64, 0]);
@@ -670,7 +598,6 @@ mod tests {
     fn boilers_give_what_they_make_and_take_power_to_heat_with() {
         let mut boiler = Machine::new(Kind::Boiler, OW, [0, 64, 0]);
         let mut charger = Machine::new(Kind::Charger, OW, [1, 64, 0]);
-        let mut extractor = Machine::new(Kind::Extractor, OW, [2, 64, 0]);
         boiler.made = 12_000;
         assert_eq!(boiler.give(7_000), 7_000);
         assert_eq!(boiler.made, 5_000);
@@ -678,7 +605,6 @@ mod tests {
         assert_eq!((boiler.made, boiler.room()), (5_000, 0));
         assert_eq!(charger.take(7_000), 5_000);
         assert_eq!((charger.room(), charger.give(10)), (0, 0));
-        assert_eq!((extractor.take(5), extractor.give(5)), (0, 0));
     }
 
     #[test]
@@ -701,7 +627,7 @@ mod tests {
         let i = s.at(Kind::Boiler, OW, [1, 2, 3]);
         s.machines[i].insert(LAVA_BUCKET);
         s.machines[i].insert(FAIRY_MILK);
-        s.machines[i].insert(NECTAR);
+        s.machines[i].insert(BLOOM);
         s.machines[i].second();
         s.machines[i].second();
         s.machines[i].power = 77;
@@ -711,6 +637,8 @@ mod tests {
         assert_eq!(Store::decode(&s.encode()), s);
         assert_eq!(s.chargers(), "minecraft:the_nether\t-4\t5\t6\n");
         assert!(Store::decode("junk\nH\tx\t1\t2\n").machines.is_empty());
+        // An Extractor's line from before they were taken out is left out.
+        assert!(Store::decode("E\tminecraft:overworld\t0\t1\t2\t0\t0\t\t0\t\t0\t0\t0\n").machines.is_empty());
         // A line from before boilers made steam reads with none.
         let old = Store::decode("H\tminecraft:overworld\t0\t1\t2\t5\t6\t\t0\t\t0\n");
         assert_eq!((old.machines[0].power, old.machines[0].made, old.machines[0].steam), (5, 0, 0));

@@ -2,11 +2,11 @@
 //! the Touhou mods. MIT licensed.
 //!
 //! Catch Touhou Mobs' fairies in a Fairy Jar (right-click one with the jar): a jar holds up to
-//! eight fairies of one kind, and no other mob. Set a jar down and its fairies float in it. The
-//! Kappa Extractor milks a jar (Fairy Milk by the fairies' rarity and number, and the jar back
-//! with them in it) and presses the rare Gensokyo Bloom, which Alice's Yuuka and Wakasagi dolls
-//! sometimes find at their work, into Bloom Nectar. The Kappa Boiler heats both into power, with
-//! heat from lava buckets and fire charges or, with neither, from its own power. Its power goes
+//! eight fairies of one kind, and no other mob. Set a jar down and its fairies float in it; set
+//! on a Kappa Boiler, they are milked into it (Fairy Milk by the fairies' rarity and number). The
+//! boiler also burns the rare Gensokyo Bloom, which Alice's Yuuka and Wakasagi dolls sometimes
+//! find at their work, for a lot of power. It heats with burning furnaces on gas pipes, lava
+//! buckets and fire charges or, with none, its own power. Its power goes
 //! into the Kappa Cells and Doll Chargers beside it (and other mods' energy blocks), and a Doll
 //! Charger looks after the Alice dolls near it: Alice Dolls heals them and their love grows.
 //!
@@ -26,6 +26,7 @@ pub mod fairies;
 mod jars;
 pub mod machines;
 mod pipes;
+mod recipes;
 
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
@@ -51,12 +52,9 @@ const DOLL_OWNER_TAG: &str = "alice_dolls.owner.";
 pub fn tooltip_for(item: &str) -> Option<&'static str> {
     Some(match item {
         FAIRY_JAR => "Right-click a fairy of Touhou Mobs to catch it: up to 8 of one kind",
-        JAR_OF_FAIRY => "Fairies, ready for the Kappa Extractor",
-        BLOOM => "A rare flower Yuuka and Wakasagi dolls find at their work",
-        FAIRY_MILK => "Boil it in a Kappa Boiler: 150 FE and 1,000 mB of steam",
-        NECTAR => "Boil it in a Kappa Boiler: 6,000 FE, no steam. Pays even heated with power",
-        EXTRACTOR => "Milks fairies in jars and presses Gensokyo Blooms. Needs no power",
-        BOILER => "Boils Fairy Milk and Bloom Nectar into steam and a little power. Heat: burning furnaces on gas pipes, lava, fire charges, or FE. A Fairy Jar on top milks into it",
+        JAR_OF_FAIRY => "Set it on a Kappa Boiler: its fairies are milked into it",
+        BLOOM => "A rare flower Yuuka and Wakasagi dolls find. Burn it in a Kappa Boiler: 6,000 FE, no steam",
+        BOILER => "A Fairy Jar on top milks into it: steam and a little power. Burns Gensokyo Blooms for 6,000 FE. Heat: burning furnaces on gas pipes, lava, fire charges, or FE",
         CELL => "Holds 6,400,000 FE, as an Advanced Energy Cube",
         infuser::INFUSER => "Infuses items, as Mekanism's: Kappa Alloy and diamonds make Upgraded Kappa Alloy. 20 FE a tick",
         infuser::KAPPA_ALLOY => "Crafted from iron and gold. Infuse it with diamond for Upgraded Kappa Alloy",
@@ -87,9 +85,6 @@ const TOOLTIP_ITEMS: &[&str] = &[
     FAIRY_JAR,
     JAR_OF_FAIRY,
     BLOOM,
-    FAIRY_MILK,
-    NECTAR,
-    EXTRACTOR,
     BOILER,
     TURBINE,
     CELL,
@@ -397,9 +392,7 @@ fn second(host: &mut dyn ServerHost) {
     for &i in &loaded {
         let m = &mut store.machines[i];
         let was = (m.power, m.heat, m.made, m.steam, m.queue.len(), m.working.clone());
-        for item in m.second() {
-            drops.push((m.dimension.clone(), m.pos, item));
-        }
+        m.second();
         if was != (m.power, m.heat, m.made, m.steam, m.queue.len(), m.working.clone()) {
             *dirty = true;
         }
@@ -428,13 +421,7 @@ fn second(host: &mut dyn ServerHost) {
     // indices hold).
     for &i in gone.iter().rev() {
         let m = store.machines.remove(i);
-        let mut items = m.queue;
-        if m.kind == Kind::Extractor
-            && let Some((item, _)) = m.working
-        {
-            items.push(item);
-        }
-        for item in items {
+        for item in m.queue {
             drops.push((m.dimension.clone(), m.pos, item));
         }
         *dirty = true;
@@ -455,7 +442,7 @@ fn second(host: &mut dyn ServerHost) {
             pipes::machine_in(host, level, &dim, pos);
         }
     }
-    // The same items from the same machine drop as one stack (a jar's milk).
+    // The same items from the same machine drop as one stack.
     let mut grouped: Vec<((String, [i32; 3], String), u32)> = Vec::new();
     for d in drops {
         match grouped.iter_mut().find(|(g, _)| *g == d) {
@@ -466,11 +453,6 @@ fn second(host: &mut dyn ServerHost) {
     for ((dim, pos, item), count) in grouped {
         let Some(level) = level_of(host, &dim) else { continue };
         drop_on(host, level, pos, &item, count);
-        match item.as_str() {
-            FAIRY_MILK => sound(host, level, pos, "minecraft:entity.cow.milk", 0.8, 1.4),
-            NECTAR => sound(host, level, pos, "minecraft:block.honey_block.slide", 0.8, 1.2),
-            _ => {}
-        }
     }
 }
 
@@ -518,13 +500,13 @@ fn click_machine(host: &mut dyn ServerHost, event: &mut RightClickBlockEvent<'_>
         (s.machines[i].accepts(&item), false)
     });
     if accepts != Some(true) {
-        if matches!(kind, Kind::Extractor | Kind::Boiler) {
-            let why = match kind {
-                Kind::Extractor if extract(&item).is_some() => "The Kappa Extractor is full",
-                Kind::Extractor => "The Kappa Extractor takes Jars of Fairies and Gensokyo Blooms",
-                _ if boil(&item).is_some() => "The Kappa Boiler is full",
-                _ if heat_of(&item).is_some() => "The Kappa Boiler is as hot as it gets",
-                _ => "The Kappa Boiler takes Fairy Milk, Bloom Nectar, lava buckets and fire charges",
+        if kind == Kind::Boiler {
+            let why = if boil(&item).is_some() {
+                "The Kappa Boiler is full"
+            } else if heat_of(&item).is_some() {
+                "The Kappa Boiler is as hot as it gets"
+            } else {
+                "The Kappa Boiler takes Gensokyo Blooms, lava buckets and fire charges. Set a Fairy Jar on top to milk it in"
             };
             action_bar(host, uuid, why);
             return Flow::Cancel;
@@ -674,6 +656,24 @@ impl mod_api::Hooks for Mod {
             _ => {}
         }
         Flow::Continue
+    }
+
+    /// The recipes, handed to the server's data load: a native package's own `data/` recipes
+    /// were not loaded, so JEI and the crafting table never saw them.
+    fn data_pack_files(&self, _: &mut dyn ServerHost, event: &mut mod_api::DataPackFilesEvent<'_>) {
+        for (path, json) in recipes::FILES {
+            event.files.push(((*path).to_owned(), json.as_bytes().to_vec()));
+        }
+    }
+
+    /// The server's crafting recipes sent to each joining player, so the client's JEI and
+    /// recipe book list this mod's (the client's own table has no native package's recipes).
+    fn datapack_sync(&self, _: &mut dyn ServerHost, event: &mut mod_api::DatapackSyncEvent<'_>) {
+        for kind in recipes::SYNCED_TYPES {
+            if !event.recipe_types.iter().any(|t| t == kind) {
+                event.recipe_types.push((*kind).to_owned());
+            }
+        }
     }
 
     fn recipe_sources(&self, host: &mut dyn ServerHost, event: &mut mod_api::RecipeSourcesEvent<'_>) {

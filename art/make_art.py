@@ -3,6 +3,7 @@ blue metal with rivets and gears. Pure Python: writes PNGs with zlib alone.
 
 usage: make_art.py <out folder>   (writes block/*.png and item/*.png there)
 """
+import shutil
 import struct
 import sys
 import zlib
@@ -244,9 +245,11 @@ def wrench():
 def main():
     out = Path(sys.argv[1])
     b, i = out / "block", out / "item"
-    save(pipe(D1, B2, YEL), b / "kappa_energy_pipe.png")
-    save(pipe(D1, G2, B3), b / "kappa_item_pipe.png")
-    save(pipe(D1, D2, ORG), b / "kappa_gas_pipe.png")
+    # Pipez's pipe textures (henkelmax, used with permission): art/pipez/.
+    pz = Path(__file__).resolve().parent / "pipez"
+    b.mkdir(parents=True, exist_ok=True)
+    for kind in ("energy", "item", "gas"):
+        shutil.copyfile(pz / f"{kind}_pipe.png", b / f"kappa_{kind}_pipe.png")
     # The Kappa Terminal's network cable: dark, with a band of the Kappa Cell's teal.
     save(pipe(D1, D2, (77, 165, 168)), b / "kappa_network_cable.png")
     # Iron Chests' chests and upgrades (art/ironchest/, GPL-3.0): the chests' 64 x 64 model
@@ -269,15 +272,10 @@ def main():
     # star.
     for drawn in sorted((Path(__file__).resolve().parent / "user" / "items").glob("*.png")):
         (i / drawn.name).write_bytes(drawn.read_bytes())
-    save(machine_side(), b / "kappa_extractor_side.png")
-    save(extractor_front(), b / "kappa_extractor_front.png")
-    save(machine_top(), b / "kappa_extractor_top.png")
     save(jar_glass(), b / "fairy_jar_glass.png")
     save(jar_cork(), b / "fairy_jar_cork.png")
     save(jar(), i / "fairy_jar.png")
     save(jar(glow=(255, 240, 160)), i / "jar_of_fairy.png")
-    save(bottle(WHITE, GLASS), i / "fairy_milk.png")
-    save(bottle((240, 180, 60), YEL), i / "bloom_nectar.png")
     save(bloom(), i / "gensokyo_bloom.png")
 
 

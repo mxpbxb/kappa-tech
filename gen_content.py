@@ -1,5 +1,5 @@
 """Writes the `assets/` and `data/` of the mod `kappa_tech` (in `mod/`): the Kappa machines'
-blocks, the jars, the flower and the extracts, their art (drawn by art/make_art.py), recipes and
+blocks, the jars and the flower, their art (drawn by art/make_art.py), recipes and
 names.
 
 usage: gen_content.py
@@ -31,7 +31,6 @@ lang = {}
 
 # ---- Blocks: id, name, front texture or None (a block the same all round), light ----
 BLOCKS = [
-    ("kappa_extractor", "Kappa Extractor", "front", 0),
     ("kappa_boiler", "Kappa Boiler", "front", 7),
     ("moisture_turbine", "Moisture Turbine", "front", 0),
     ("metallurgic_infuser", "Metallurgic Infuser", "front", 0),
@@ -185,22 +184,25 @@ CONTAINERS = ["minecraft:chest", "minecraft:trapped_chest", "minecraft:barrel", 
 CONTAINERS += [f"{NS}:{c[0]}" for c in CHESTS]
 PIPES = [
     ("kappa_energy_pipe", "Kappa Energy Pipe", [f"{NS}:kappa_cell", f"{NS}:kappa_boiler", f"{NS}:doll_charger", f"{NS}:moisture_turbine", f"{NS}:metallurgic_infuser"]),
-    ("kappa_item_pipe", "Kappa Item Pipe", [f"{NS}:kappa_extractor", f"{NS}:kappa_boiler", f"{NS}:metallurgic_infuser"] + CONTAINERS),
+    ("kappa_item_pipe", "Kappa Item Pipe", [f"{NS}:kappa_boiler", f"{NS}:metallurgic_infuser"] + CONTAINERS),
     ("kappa_gas_pipe", "Kappa Gas Pipe", [f"{NS}:kappa_boiler", f"{NS}:moisture_turbine", "minecraft:furnace", "minecraft:blast_furnace", "minecraft:smoker"]),
     # The Kappa Terminal's network cable joins it to containers (`mod/src/terminal.rs`).
     ("kappa_network_cable", "Kappa Network Cable", [f"{NS}:kappa_terminal", f"{NS}:metallurgic_infuser"] + CONTAINERS),
 ]
-for pipe, name, joins in PIPES:
-    write(od / "tags" / "block" / f"{pipe}_joins.json", {"replace": False, "values": joins})
-    write(od / "horizon" / "block" / f"{pipe}.json", {
-        "template": "minecraft:chorus_plant",
-        "connects_to": f"#{NS}:{pipe}_joins",
-        "thickness": 6,
-        "properties": {"hardness": 0.5, "explosion_resistance": 3.0, "sounds": "minecraft:iron_block"},
-        "item": True,
-    })
-    tex = {"pipe": f"{NS}:block/{pipe}", "particle": f"{NS}:block/{pipe}"}
-    every = ("north", "south", "east", "west", "up", "down")
+# The pipes drawn with Pipez's models and textures (the cable keeps its own).
+PIPEZ = ("kappa_energy_pipe", "kappa_item_pipe", "kappa_gas_pipe")
+PIPEZ_DISPLAY = {
+    "thirdperson_righthand": {"translation": [0, 1.5, 0], "scale": [0.5, 0.5, 0.5]},
+    "thirdperson_lefthand": {"translation": [0, 1.5, 0], "scale": [0.5, 0.5, 0.5]},
+    "firstperson_righthand": {"scale": [0.75, 0.75, 0.75]}, "firstperson_lefthand": {"scale": [0.75, 0.75, 0.75]},
+    "ground": {"translation": [0, 3, 0], "scale": [0.5, 0.5, 0.5]},
+    "gui": {"rotation": [30, -135, 0], "scale": [1.4, 1.4, 1.4]},
+    "head": {"scale": [2.5, 2.5, 2.5]}, "fixed": {"scale": [1.4, 1.4, 1.4]},
+}
+
+
+def drawn_pipe_models(pipe, tex, every):
+    """The network cable's own model, over its drawn texture."""
     write(oa / "models" / "block" / f"{pipe}_core.json", {"parent": "minecraft:block/block", "textures": tex, "elements": [
         {"from": [5, 5, 5], "to": [11, 11, 11], "faces": {f: {"uv": [5, 5, 11, 11], "texture": "#pipe"} for f in every}}]})
     # An arm to the north; the blockstate turns it to each joined side, as vanilla's chorus plant.
@@ -214,6 +216,40 @@ for pipe, name, joins in PIPES:
     straight.update({f: {"uv": [5, 5, 11, 11], "texture": "#pipe"} for f in ("east", "west")})
     write(oa / "models" / "item" / f"{pipe}.json", {"parent": "minecraft:block/block", "textures": tex,
           "elements": [{"from": [0, 5, 5], "to": [16, 11, 11], "faces": straight}]})
+
+
+def pipez_models(pipe, tex):
+    """Pipez's pipe models (henkelmax, used with permission): its core and its arm, over its
+    16 x 16 pipe texture (art/pipez/), and the core in hand as Pipez shows it."""
+    every = ("north", "south", "east", "west", "up", "down")
+    core = {f: {"uv": [10, 0, 16, 6], "texture": "#pipe"} for f in every}
+    write(oa / "models" / "block" / f"{pipe}_core.json", {"parent": "minecraft:block/block", "textures": tex, "elements": [
+        {"from": [5, 5, 5], "to": [11, 11, 11], "shade": False, "faces": core}], "display": PIPEZ_DISPLAY})
+    arm = {"north": {"uv": [10, 0, 16, 6], "texture": "#pipe", "cullface": "north"},
+           "south": {"uv": [10, 0, 16, 6], "texture": "#pipe"},
+           "east": {"uv": [0, 0, 5, 6], "texture": "#pipe"}, "west": {"uv": [0, 0, 5, 6], "texture": "#pipe"},
+           "up": {"uv": [0, 0, 5, 6], "rotation": 90, "texture": "#pipe"},
+           "down": {"uv": [0, 0, 5, 6], "rotation": 90, "texture": "#pipe"}}
+    write(oa / "models" / "block" / f"{pipe}_side.json", {"parent": "minecraft:block/block", "textures": tex,
+          "elements": [{"from": [5, 5, 0], "to": [11, 11, 5], "shade": False, "faces": arm}]})
+    write(oa / "models" / "item" / f"{pipe}.json", {"parent": f"{NS}:block/{pipe}_core"})
+
+
+for pipe, name, joins in PIPES:
+    write(od / "tags" / "block" / f"{pipe}_joins.json", {"replace": False, "values": joins})
+    write(od / "horizon" / "block" / f"{pipe}.json", {
+        "template": "minecraft:chorus_plant",
+        "connects_to": f"#{NS}:{pipe}_joins",
+        "thickness": 6,
+        "properties": {"hardness": 0.5, "explosion_resistance": 3.0, "sounds": "minecraft:iron_block"},
+        "item": True,
+    })
+    tex = {"pipe": f"{NS}:block/{pipe}", "particle": f"{NS}:block/{pipe}"}
+    every = ("north", "south", "east", "west", "up", "down")
+    if pipe in PIPEZ:
+        pipez_models(pipe, tex)
+    else:
+        drawn_pipe_models(pipe, tex, every)
     write(oa / "items" / f"{pipe}.json", {"model": {"type": "minecraft:model", "model": f"{NS}:item/{pipe}"}})
     turns = {"north": {}, "east": {"y": 90}, "south": {"y": 180}, "west": {"y": 270}, "up": {"x": 270}, "down": {"x": 90}}
     write(oa / "blockstates" / f"{pipe}.json", {"multipart": [{"apply": {"model": f"{NS}:block/{pipe}_core"}}] + [
@@ -222,6 +258,7 @@ for pipe, name, joins in PIPES:
         "rolls": 1, "conditions": [{"condition": "minecraft:survives_explosion"}],
         "entries": [{"type": "minecraft:item", "name": f"{NS}:{pipe}"}]}]})
     lang[f"block.{NS}.{pipe}"] = lang[f"item.{NS}.{pipe}"] = name
+
 
 write(out / "data" / "minecraft" / "tags" / "block" / "mineable" / "pickaxe.json",
       {"replace": False, "values": [f"{NS}:{b[0]}" for b in BLOCKS] + [f"{NS}:doll_charger", f"{NS}:kappa_cell"] + [f"{NS}:{p[0]}" for p in PIPES]
@@ -232,8 +269,6 @@ ITEMS = [
     ("fairy_jar", "Fairy Jar", 16, "common"),
     ("jar_of_fairy", "Jar of Fairies", 1, "uncommon"),
     ("gensokyo_bloom", "Gensokyo Bloom", 64, "rare"),
-    ("fairy_milk", "Fairy Milk", 64, "common"),
-    ("bloom_nectar", "Bloom Nectar", 64, "rare"),
     ("kappa_wrench", "Kappa Wrench", 1, "common"),
     ("kappa_alloy", "Kappa Alloy", 64, "common"),
     ("upgraded_kappa_alloy", "Upgraded Kappa Alloy", 64, "uncommon"),
@@ -307,7 +342,6 @@ def shaped(result, pattern, key, count=1):
 
 I, R = "minecraft:iron_ingot", "minecraft:redstone"
 shaped("fairy_jar", ["GNG", "G G", "GGG"], {"G": "minecraft:glass", "N": "minecraft:iron_nugget"}, 2)
-shaped("kappa_extractor", ["IGI", "IPI", "IRI"], {"I": I, "G": "minecraft:glass", "P": "minecraft:piston", "R": R})
 shaped("kappa_boiler", ["III", "IFI", "IRI"], {"I": I, "F": "minecraft:furnace", "R": R})
 shaped("moisture_turbine", ["III", "BRB", "III"], {"I": I, "B": "minecraft:bucket", "R": R})
 shaped("metallurgic_infuser", ["IFI", "RBR", "IFI"], {"I": I, "F": "minecraft:furnace", "R": R, "B": "minecraft:iron_block"})
@@ -338,6 +372,17 @@ for upgrade, material in (("wood_to_iron_chest_upgrade", I), ("iron_to_gold_ches
 shaped("kappa_terminal", ["IGI", "ACA", "IRI"], {"I": I, "G": "minecraft:glass", "A": f"{NS}:kappa_alloy", "C": "minecraft:chest", "R": R})
 shaped("kappa_network_cable", [" A ", "RGR", " A "], {"A": f"{NS}:kappa_alloy", "R": R, "G": "minecraft:glass"}, 8)
 shaped("doll_charger", ["GAG", "IRI", "III"], {"G": "minecraft:gold_ingot", "A": "minecraft:golden_apple", "I": I, "R": R})
+
+# The recipes, for the code to hand to the server's data load (`mod/src/recipes.rs`): a native
+# package's own data/ recipes reach neither the crafting table nor JEI.
+rust = ["//! This mod's recipes, written by gen_content.py: handed to the server's data load", "//! (`data_pack_files`) and their type sent to the clients (`datapack_sync`) for JEI.", "",
+        "/// The recipe types the server sends its Horizon clients.",
+        'pub const SYNCED_TYPES: &[&str] = &["minecraft:crafting"];', "",
+        "/// `recipe/<namespace>:<path>` and the recipe's JSON.", "pub const FILES: &[(&str, &str)] = &["]
+for f in sorted((od / "recipe").glob("*.json")):
+    rust.append(f'    ("recipe/{NS}:{f.stem}", r##"{json.dumps(json.loads(f.read_text()), separators=(",", ":"))}"##),')
+rust.append("];")
+(out / "src" / "recipes.rs").write_text("\n".join(rust) + "\n", encoding="utf-8")
 
 write(od / "horizon" / "creative_tab" / "kappa_tech.json", {
     "title": "Kappa Tech", "icon": f"{NS}:kappa_boiler",

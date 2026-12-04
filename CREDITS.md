@@ -10,3 +10,5 @@
   https://github.com/progwml6/ironchest). Their 3D model is vanilla's chest, rebuilt as a block model.
 - The Kappa Terminal and its Network Cable work after Refined Storage's grid (MIT). The terminal's
   face is the user's own drawing.
+- The energy, item and gas pipes' models and textures are Pipez's (henkelmax,
+  https://github.com/henkelmax/pipez), used with permission; `art/pipez/`.

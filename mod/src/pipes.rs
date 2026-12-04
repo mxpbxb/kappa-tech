@@ -9,8 +9,7 @@
 //!   rate), through the game's energy: Kappa Cells and other mods' energy blocks. A Kappa Boiler
 //!   can be pulled from too, and Doll Chargers take what reaches them.
 //! - The item pipe moves up to 8 items each half second from each container it pulls from, into
-//!   other containers, and into the Kappa Extractor and Boiler what they take. A Kappa Extractor
-//!   with an item pipe beside it sends what it makes down the pipe instead of dropping it.
+//!   other containers, and into the Kappa Boiler what it takes.
 //!
 //! The blocks pipes pull from are kept in `<world>/kappa_tech/pipes.tsv`.
 
@@ -249,7 +248,6 @@ enum EnergyEnd {
 fn energy_end(host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3], side: Direction, block: &str) -> Option<EnergyEnd> {
     match Kind::of_block(block) {
         Some(Kind::Boiler | Kind::Charger | Kind::Turbine) => Some(EnergyEnd::Machine),
-        Some(_) => None,
         None => level.capability(host, &ENERGY, pos, Some(side)).map(EnergyEnd::Game),
     }
 }
@@ -483,7 +481,7 @@ pub fn item_tick(host: &mut dyn ServerHost) {
             }
             let Some(qblock) = crate::block_at(host, level, q) else { continue };
             match Kind::of_block(&qblock) {
-                Some(kind @ (Kind::Extractor | Kind::Boiler)) => {
+                Some(kind @ Kind::Boiler) => {
                     // What the machine takes, one at a time, out of the container.
                     for index in 0..from.size(host) {
                         if left == 0 {
@@ -517,7 +515,7 @@ pub fn item_tick(host: &mut dyn ServerHost) {
     }
 }
 
-/// `stack` sent down the item pipes beside the block at `pos` (a Kappa Extractor's output): what
+/// `stack` sent down the item pipes beside the block at `pos` (what a gone machine held): what
 /// no block of their networks took.
 pub fn deliver(host: &mut dyn ServerHost, level: LevelRef, dimension: &str, pos: [i32; 3], stack: ItemStack) -> Option<ItemStack> {
     let beside = pipes_beside(host, level, Pipe::Item, pos);
@@ -536,7 +534,7 @@ pub fn deliver(host: &mut dyn ServerHost, level: LevelRef, dimension: &str, pos:
         }
         let Some(qblock) = crate::block_at(host, level, q) else { continue };
         match Kind::of_block(&qblock) {
-            Some(kind @ (Kind::Extractor | Kind::Boiler)) => left -= into_machine(host, dimension, q, kind, &item, left).min(left),
+            Some(kind @ Kind::Boiler) => left -= into_machine(host, dimension, q, kind, &item, left).min(left),
             Some(_) => {}
             None => {
                 let Some(to) = level.capability(host, &ITEMS, q, Some(qside)) else { continue };
