@@ -367,6 +367,9 @@ write(od / "recipe" / "nitori_doll.json", {
     "type": "minecraft:crafting_shaped", "category": "misc", "pattern": ["UWU", "WHW", "UWU"],
     "key": {"U": f"{NS}:upgraded_kappa_alloy", "W": "#minecraft:wool", "H": "alice_dolls:doll_core"},
     "result": {"id": "alice_dolls:nitori_doll"},
+    # Upstream's 0.4.1: only loaded when Alice Dolls has both items.
+    "neoforge:conditions": [{"type": "neoforge:item_exists", "item": "alice_dolls:doll_core"},
+                            {"type": "neoforge:item_exists", "item": "alice_dolls:nitori_doll"}],
 })
 shaped("kappa_cell", ["GRG", "RDR", "GRG"], {"G": "minecraft:gold_ingot", "R": "minecraft:redstone_block", "D": "minecraft:diamond"})
 shaped("kappa_energy_pipe", ["IRI"], {"I": I, "R": R}, 8)
