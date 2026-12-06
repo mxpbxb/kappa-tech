@@ -7,7 +7,9 @@ A Touhou power and storage mod for [Horizon](https://playhorizon.dev): Kappa mac
 - **Fairy Jars.** Catch [Touhou Mobs](https://playhorizon.dev/mods/thmobs_native)' fairies in them: up to 8 of one kind per jar. The Kappa Extractor milks a jar into Fairy Milk and presses the rare Gensokyo Bloom into Bloom Nectar.
 - **Kappa Boiler.** It boils Fairy Milk into steam and a little power, and Bloom Nectar into a lot of power (6,000 FE, more than the heat costs). A Fairy Jar set on top is milked straight into it. It is heated free by burning furnaces, blast furnaces or smokers on Kappa Gas Pipes, by lava or fire charges, or by its own power.
 - **Moisture Turbine.** It turns a boiler's steam into power, and each side in water gives a little more.
-- **Kappa Cell.** Holds 6,400,000 FE, like Mekanism's Advanced Energy Cube.
+- **Kappa Cells.** The Kappa Cell holds 6,400,000 FE, like Mekanism's Advanced Energy Cube. The Upgraded Kappa Cell (red border, Upgraded Kappa Alloy around a Kappa Cell) holds 25,600,000 FE like the Elite cube, and the Giga Kappa Cell (gold border, Giga Kappa Alloy around an Upgraded Kappa Cell) holds 102,400,000 FE like the Ultimate one.
+- **Solar and Wind Generators**, Mekanism Generators' in Kappa colours, and dear: both need Upgraded Kappa Alloy. The Solar Generator makes 20 FE a tick in sunlight under open sky. The Wind Generator's blades turn on a tall tower; it makes 24 FE a tick at Y 24, rising to 192 FE a tick at Y 255, and needs 4 blocks of open air above it.
+- **Giga Kappa Alloy.** Four Upgraded Kappa Alloy, four gold blocks and a netherite ingot.
 - **Doll Charger.** Spends power to look after [Alice Dolls Restringed](https://playhorizon.dev/mods/alice_dolls_native)' dolls nearby.
 - **Metallurgic Infuser.** Works like Mekanism's. Infuse Kappa Alloy (an iron ingot and a gold ingot) with diamond to get Upgraded Kappa Alloy.
 - **Kappa pipes**, with Pipez's models and textures: energy, item and gas pipes. The Kappa Wrench (Pipez's, in Kappa teal) tells them what to pull from.
@@ -22,6 +24,6 @@ A Touhou power and storage mod for [Horizon](https://playhorizon.dev): Kappa mac
 
 ## Licence and credits
 
-The code is MIT (`LICENSE`). The Iron Chests textures in `art/ironchest/` are GPL-3.0 (`LICENSE-GPL-3.0`). See `CREDITS.md` for the other art: Pipez's pipes, wrench and upgrades (henkelmax, used with permission), Botania's Daybloom and mana bottle (Vazkii, Botania License), Mekanism's Chargepad (MIT), and the Touhou Items star and Touhou Mobs fairies, used with their creators' permission.
+The code is MIT (`LICENSE`). The Iron Chests textures in `art/ironchest/` are GPL-3.0 (`LICENSE-GPL-3.0`). See `CREDITS.md` for the other art: Pipez's pipes, wrench and upgrades (henkelmax, used with permission), Botania's Daybloom and mana bottle (Vazkii, Botania License), Mekanism's Chargepad and Mekanism Generators' Solar and Wind Generators (MIT), and the Touhou Items star and Touhou Mobs fairies, used with their creators' permission.
 
 Touhou Project is by ZUN; this is a non-commercial fan work.

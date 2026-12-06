@@ -272,6 +272,12 @@ def main():
     # Botania's (art/kappa_items.py makes them).
     for drawn in sorted((Path(__file__).resolve().parent / "user" / "items").glob("*.png")):
         (i / drawn.name).write_bytes(drawn.read_bytes())
+    # Model textures drawn by a block entity (art/user/entity/): the Wind Generator's, also in
+    # block/ for its model in hand (art/generators.py makes it).
+    (out / "entity").mkdir(parents=True, exist_ok=True)
+    for drawn in sorted((Path(__file__).resolve().parent / "user" / "entity").glob("*.png")):
+        (out / "entity" / drawn.name).write_bytes(drawn.read_bytes())
+        (b / drawn.name).write_bytes(drawn.read_bytes())
     save(jar_glass(), b / "fairy_jar_glass.png")
     save(jar_cork(), b / "fairy_jar_cork.png")
     save(jar(), i / "fairy_jar.png")

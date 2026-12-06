@@ -16,3 +16,7 @@
 - The Gensokyo Bloom is Botania's Daybloom, and Fairy Milk and Bloom Nectar its mana bottle
   recoloured (Vazkii, https://github.com/VazkiiMods/Botania, under the Botania License); `art/botania/`.
 - The Kappa Extractor's face is the user's own drawing.
+- The Solar and Wind Generators are Mekanism Generators' (MIT, https://github.com/mekanism/Mekanism):
+  the solar generator's model (by CyanideX), the wind generator's model parts as its
+  `ModelWindGenerator` builds them, and both textures, recoloured to Kappa colours by
+  `art/generators.py`; the originals are in `art/mekanism/`.

@@ -96,19 +96,107 @@ write(od / "loot_table" / "blocks" / "doll_charger.json", {"type": "minecraft:bl
 lang[f"block.{NS}.doll_charger"] = "Doll Charger"
 lang[f"item.{NS}.doll_charger"] = "Doll Charger"
 
-# ---- The Kappa Cell: the user's texture on every face. No loot table: breaking it drops it with
-# its energy, from the code. Its menu shows its energy (`mod/src/cell.rs`). ----
-write(od / "horizon" / "block" / "kappa_cell.json", {
-    "template": "minecraft:iron_block",
-    "properties": {"hardness": 3.5, "explosion_resistance": 6.0, "sounds": "minecraft:iron_block",
-                   "requires_tool": True},
-    "item": True,
+# ---- The Kappa Cells: the user's texture on every face, the Upgraded one's border red and the
+# Giga one's gold (art/generators.py). No loot table: breaking one drops it with its energy, from
+# the code. Its menu shows its energy (`mod/src/cell.rs`). ----
+CELLS = [("kappa_cell", "Kappa Cell", "common"), ("upgraded_kappa_cell", "Upgraded Kappa Cell", "uncommon"),
+         ("giga_kappa_cell", "Giga Kappa Cell", "epic")]
+for cell, name, rarity in CELLS:
+    write(od / "horizon" / "block" / f"{cell}.json", {
+        "template": "minecraft:iron_block",
+        "properties": {"hardness": 3.5, "explosion_resistance": 6.0, "sounds": "minecraft:iron_block",
+                       "requires_tool": True},
+        "item": True,
+    })
+    write(oa / "models" / "block" / f"{cell}.json",
+          {"parent": "minecraft:block/cube_all", "textures": {"all": f"{NS}:block/{cell}"}})
+    write(oa / "items" / f"{cell}.json", {"model": {"type": "minecraft:model", "model": f"{NS}:block/{cell}"}})
+    write(oa / "blockstates" / f"{cell}.json", {"variants": {"": {"model": f"{NS}:block/{cell}"}}})
+    write(od / "horizon" / "menu" / f"{cell}.json", {"slots": 1, "data_slots": 4})
+    lang[f"block.{NS}.{cell}"] = lang[f"item.{NS}.{cell}"] = lang[f"container.{NS}.{cell}"] = name
+
+# ---- Mekanism Generators' Solar and Wind Generators (MIT), in Kappa colours (art/generators.py).
+# The solar one is CyanideX's model; the wind one's tower is drawn by its block entity
+# (`mod/src/wind.rs`), and in hand is a small model of it built from the same parts. ----
+FACINGS = (("north", 0), ("east", 90), ("south", 180), ("west", 270))
+GENERATORS = [
+    ("solar_generator", "Solar Generator", {"default": [[0.0, 0.0, 0.0, 1.0, 0.5, 1.0]]}),
+    ("wind_generator", "Wind Generator", {"default": [[0.0, 0.0, 0.0, 1.0, 2 / 16, 1.0],
+                                                      [5.5 / 16, 0.0, 5.5 / 16, 10.5 / 16, 1.0, 10.5 / 16]]}),
+]
+for gen, name, shape in GENERATORS:
+    write(od / "horizon" / "block" / f"{gen}.json", {
+        "template": "minecraft:stonecutter",
+        "properties": {"hardness": 3.5, "explosion_resistance": 6.0, "sounds": "minecraft:iron_block",
+                       "requires_tool": True},
+        "item": True,
+        "shapes": shape,
+        "collision_shapes": shape,
+    })
+    write(oa / "items" / f"{gen}.json", {"model": {"type": "minecraft:model", "model": f"{NS}:item/{gen}"}})
+    write(oa / "blockstates" / f"{gen}.json", {"variants": {
+        f"facing={f}": {"model": f"{NS}:block/{gen}", **({"y": y} if y else {})} for f, y in FACINGS}})
+    write(od / "loot_table" / "blocks" / f"{gen}.json", {"type": "minecraft:block", "pools": [{
+        "rolls": 1, "conditions": [{"condition": "minecraft:survives_explosion"}],
+        "entries": [{"type": "minecraft:item", "name": f"{NS}:{gen}"}]}]})
+    lang[f"block.{NS}.{gen}"] = lang[f"item.{NS}.{gen}"] = name
+solar = json.loads((HERE / "art" / "mekanism" / "solar_generator.json").read_text())
+solar["textures"] = {"particle": f"{NS}:block/solar_generator", "all": f"{NS}:block/solar_generator"}
+write(oa / "models" / "block" / "solar_generator.json", solar)
+write(oa / "models" / "item" / "solar_generator.json", {"parent": f"{NS}:block/solar_generator", "display": {
+    "thirdperson_righthand": {"rotation": [75, 45, 0], "translation": [0, 2.5, 0], "scale": [0.375, 0.375, 0.375]},
+    "thirdperson_lefthand": {"rotation": [75, 45, 0], "translation": [0, 2.5, 0], "scale": [0.375, 0.375, 0.375]},
+    "firstperson_righthand": {"rotation": [25, 45, 0], "scale": [0.5, 0.5, 0.5]},
+    "firstperson_lefthand": {"rotation": [25, -45, 0], "scale": [0.5, 0.5, 0.5]},
+    "ground": {"translation": [0, 3, 0], "scale": [0.5, 0.5, 0.5]},
+    "gui": {"rotation": [25, 45, 0], "scale": [0.7, 0.7, 0.7]}}})
+# The wind generator's block draws nothing itself (its block entity draws the tower).
+write(oa / "models" / "block" / "wind_generator.json", {"textures": {"particle": f"{NS}:block/kappa_casing_side"}})
+
+
+def wind_item_elements():
+    """Mekanism's wind generator parts (from `mod/src/wind.rs`) as model elements, a quarter size:
+    each part's box placed as Mekanism's renderer places it (turned half round about z, so x and
+    y flip), on the 256 x 256 texture's box layout. The small leans are left out; the blades are
+    set at 45 degrees from straight down, the nearest a model element turns to their 60."""
+    import re
+    src = (out / "src" / "wind.rs").read_text()
+    num = r"(-?[\d.]+)"
+    row = re.compile(r'\("(\w+)", \[(\d+), (\d+)\], \[' + r", ".join([num] * 3) + r"\], \[" + r", ".join([num] * 3)
+                     + r"\], \[" + r", ".join([num] * 3) + r"\], \[" + r", ".join([num] * 3) + r"\]\)")
+    s, els = 0.27, []
+    for m in row.finditer(src):
+        name, u, v = m.group(1), int(m.group(2)), int(m.group(3))
+        ox, oy, oz, w, h, d, px, py, pz, rx, ry, rz = map(float, m.groups()[3:])
+        lo = [8 - (px + ox + w), 24 - (py + oy + h), 8 + pz + oz]
+        hi = [8 - (px + ox), 24 - (py + oy), 8 + pz + oz + d]
+        sc = lambda p: [round(8 + (p[0] - 8) * s, 4), round(p[1] * s, 4), round(8 + (p[2] - 8) * s, 4)]
+        k = 1 / 16
+        faces = {
+            "north": [u + d, v + d, u + d + w, v + d + h], "east": [u, v + d, u + d, v + d + h],
+            "south": [u + 2 * d + w, v + d, u + 2 * d + 2 * w, v + d + h], "west": [u + d + w, v + d, u + 2 * d + w, v + d + h],
+            "up": [u + d + w, v + d, u + d, v], "down": [u + d + 2 * w, v, u + d + w, v + d],
+        }
+        el = {"from": sc(lo), "to": sc(hi),
+              "faces": {f: {"uv": [round(c * k, 4) for c in uv], "texture": "#all"} for f, uv in faces.items()}}
+        if name.startswith("blade") and abs(rz) > 0.5:
+            el["rotation"] = {"angle": 45 if rz > 0 else -45, "axis": "z", "origin": sc([8 - px, 24 - py, 8 + pz])}
+        els.append(el)
+    assert len(els) == 21, len(els)
+    return els
+
+
+write(oa / "models" / "item" / "wind_generator.json", {
+    "textures": {"all": f"{NS}:block/wind_generator", "particle": f"{NS}:block/kappa_casing_side"},
+    "elements": wind_item_elements(),
+    "display": {"gui": {"rotation": [30, 225, 0], "translation": [0, -3.5, 0], "scale": [0.6, 0.6, 0.6]},
+                "ground": {"translation": [0, 3, 0], "scale": [0.5, 0.5, 0.5]},
+                "fixed": {"translation": [0, -3.5, 0], "scale": [0.9, 0.9, 0.9]},
+                "thirdperson_righthand": {"rotation": [25, 45, 0], "translation": [0, 2.5, 0], "scale": [0.7, 0.7, 0.7]},
+                "thirdperson_lefthand": {"rotation": [25, 45, 0], "translation": [0, 2.5, 0], "scale": [0.7, 0.7, 0.7]},
+                "firstperson_righthand": {"rotation": [0, 45, 0], "translation": [0, -2.5, 0], "scale": [0.4, 0.4, 0.4]},
+                "firstperson_lefthand": {"rotation": [0, 45, 0], "translation": [0, -2.5, 0], "scale": [0.4, 0.4, 0.4]}},
 })
-write(oa / "models" / "block" / "kappa_cell.json",
-      {"parent": "minecraft:block/cube_all", "textures": {"all": f"{NS}:block/kappa_cell"}})
-write(oa / "items" / "kappa_cell.json", {"model": {"type": "minecraft:model", "model": f"{NS}:block/kappa_cell"}})
-write(oa / "blockstates" / "kappa_cell.json", {"variants": {"": {"model": f"{NS}:block/kappa_cell"}}})
-write(od / "horizon" / "menu" / "kappa_cell.json", {"slots": 1, "data_slots": 3})
 write(od / "horizon" / "menu" / "metallurgic_infuser.json", {"slots": 3, "data_slots": 5})
 lang[f"container.{NS}.metallurgic_infuser"] = "Metallurgic Infuser"
 # The Kappa Terminal's menu: a crafting table's grid (0 to 8) and result (9); the network's items
@@ -175,8 +263,6 @@ for chest, name, slots, hardness, resistance, particle in CHESTS:
         "entries": [{"type": "minecraft:item", "name": f"{NS}:{chest}"}]}]})
     write(od / "horizon" / "menu" / f"{chest}.json", {"slots": slots})
     lang[f"block.{NS}.{chest}"] = lang[f"item.{NS}.{chest}"] = lang[f"container.{NS}.{chest}"] = name
-lang[f"block.{NS}.kappa_cell"] = lang[f"item.{NS}.kappa_cell"] = "Kappa Cell"
-lang[f"container.{NS}.kappa_cell"] = "Kappa Cell"
 
 # ---- Kappa pipes, after Pipez: six-way pipe blocks (chorus plant's PipeBlock), 6 pixels across.
 # What they pull from and where it goes is the code's (`mod/src/pipes.rs`). ----
@@ -185,7 +271,7 @@ CONTAINERS = ["minecraft:chest", "minecraft:trapped_chest", "minecraft:barrel", 
               "minecraft:dispenser", "minecraft:brewing_stand", "minecraft:crafter", "#minecraft:shulker_boxes"]
 CONTAINERS += [f"{NS}:{c[0]}" for c in CHESTS]
 PIPES = [
-    ("kappa_energy_pipe", "Kappa Energy Pipe", [f"{NS}:kappa_cell", f"{NS}:kappa_boiler", f"{NS}:doll_charger", f"{NS}:moisture_turbine", f"{NS}:metallurgic_infuser"]),
+    ("kappa_energy_pipe", "Kappa Energy Pipe", [f"{NS}:{c[0]}" for c in CELLS] + [f"{NS}:{g[0]}" for g in GENERATORS] + [f"{NS}:kappa_boiler", f"{NS}:doll_charger", f"{NS}:moisture_turbine", f"{NS}:metallurgic_infuser"]),
     ("kappa_item_pipe", "Kappa Item Pipe", [f"{NS}:kappa_extractor", f"{NS}:kappa_boiler", f"{NS}:metallurgic_infuser"] + CONTAINERS),
     ("kappa_gas_pipe", "Kappa Gas Pipe", [f"{NS}:kappa_boiler", f"{NS}:moisture_turbine", "minecraft:furnace", "minecraft:blast_furnace", "minecraft:smoker"]),
     # The Kappa Terminal's network cable joins it to containers (`mod/src/terminal.rs`).
@@ -263,8 +349,8 @@ for pipe, name, joins in PIPES:
 
 
 write(out / "data" / "minecraft" / "tags" / "block" / "mineable" / "pickaxe.json",
-      {"replace": False, "values": [f"{NS}:{b[0]}" for b in BLOCKS] + [f"{NS}:doll_charger", f"{NS}:kappa_cell"] + [f"{NS}:{p[0]}" for p in PIPES]
-       + [f"{NS}:{c[0]}" for c in CHESTS]})
+      {"replace": False, "values": [f"{NS}:{b[0]}" for b in BLOCKS] + [f"{NS}:doll_charger"] + [f"{NS}:{c[0]}" for c in CELLS]
+       + [f"{NS}:{g[0]}" for g in GENERATORS] + [f"{NS}:{p[0]}" for p in PIPES] + [f"{NS}:{c[0]}" for c in CHESTS]})
 
 # ---- Items: id, name, stack size, rarity ----
 ITEMS = [
@@ -281,6 +367,7 @@ ITEMS = [
     ("infinity_pipe_upgrade", "Infinity Pipe Upgrade", 16, "epic"),
     ("kappa_alloy", "Kappa Alloy", 64, "common"),
     ("upgraded_kappa_alloy", "Upgraded Kappa Alloy", 64, "uncommon"),
+    ("giga_kappa_alloy", "Giga Kappa Alloy", 64, "epic"),
     ("wood_to_iron_chest_upgrade", "Wood to Iron Chest Upgrade", 64, "common"),
     ("iron_to_gold_chest_upgrade", "Iron to Gold Chest Upgrade", 64, "common"),
     ("gold_to_diamond_chest_upgrade", "Gold to Diamond Chest Upgrade", 64, "common"),
@@ -391,6 +478,14 @@ for upgrade, material in (("wood_to_iron_chest_upgrade", I), ("iron_to_gold_ches
     shaped(upgrade, ["MMM", "MUM", "MMM"], {"M": material, "U": f"{NS}:upgraded_kappa_alloy"})
 shaped("kappa_terminal", ["IGI", "ACA", "IRI"], {"I": I, "G": "minecraft:glass", "A": f"{NS}:kappa_alloy", "C": "minecraft:chest", "R": R})
 shaped("kappa_network_cable", [" A ", "RGR", " A "], {"A": f"{NS}:kappa_alloy", "R": R, "G": "minecraft:glass"}, 8)
+# The higher tiers and the generators: dear, each needing Upgraded Kappa Alloy. The Giga Kappa
+# Alloy takes a netherite ingot and gold blocks.
+UA, GA, RB = f"{NS}:upgraded_kappa_alloy", f"{NS}:giga_kappa_alloy", "minecraft:redstone_block"
+shaped("giga_kappa_alloy", ["GUG", "UNU", "GUG"], {"G": "minecraft:gold_block", "U": UA, "N": "minecraft:netherite_ingot"})
+shaped("upgraded_kappa_cell", ["URU", "RCR", "URU"], {"U": UA, "R": RB, "C": f"{NS}:kappa_cell"})
+shaped("giga_kappa_cell", ["GRG", "RCR", "GRG"], {"G": GA, "R": RB, "C": f"{NS}:upgraded_kappa_cell"})
+shaped("solar_generator", ["DDD", "UBU", "URU"], {"D": "minecraft:daylight_detector", "U": UA, "B": "minecraft:diamond_block", "R": RB})
+shaped("wind_generator", [" U ", "UNU", "BRB"], {"U": UA, "N": "minecraft:netherite_ingot", "B": "minecraft:iron_block", "R": RB})
 shaped("doll_charger", ["GAG", "IRI", "III"], {"G": "minecraft:gold_ingot", "A": "minecraft:golden_apple", "I": I, "R": R})
 
 SYNCED = ["minecraft:crafting_shaped", "minecraft:crafting_shapeless", "minecraft:crafting_transmute",
@@ -413,7 +508,8 @@ rust.append("];")
 
 write(od / "horizon" / "creative_tab" / "kappa_tech.json", {
     "title": "Kappa Tech", "icon": f"{NS}:kappa_boiler",
-    "items": [f"{NS}:{b[0]}" for b in BLOCKS] + [f"{NS}:doll_charger", f"{NS}:kappa_cell"] + [f"{NS}:{p[0]}" for p in PIPES]
+    "items": [f"{NS}:{b[0]}" for b in BLOCKS] + [f"{NS}:doll_charger"] + [f"{NS}:{c[0]}" for c in CELLS]
+             + [f"{NS}:{g[0]}" for g in GENERATORS] + [f"{NS}:{p[0]}" for p in PIPES]
              + [f"{NS}:{c[0]}" for c in CHESTS] + [f"{NS}:{i[0]}" for i in ITEMS],
 })
 lang[f"itemGroup.{NS}.kappa_tech"] = "Kappa Tech"
