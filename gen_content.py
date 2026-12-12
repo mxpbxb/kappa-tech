@@ -478,9 +478,15 @@ write(od / "recipe" / "kappa_guide.json", {
     "type": "minecraft:crafting_shapeless", "category": "misc",
     "ingredients": ["minecraft:book", f"{NS}:kappa_alloy"],
     "result": {"id": "minecraft:written_book", "count": 1, "components": {
+        "minecraft:item_model": f"{NS}:kappa_guide",
         "minecraft:written_book_content": {"title": "Kappa Guide", "author": "Nitori Kawashiro", "generation": 0,
                                            "resolved": True, "pages": GUIDE}}},
 })
+
+# The guide's own look: vanilla's written book with a teal cover (art/teal_book.py made
+# art/user/items/kappa_guide.png). Only the model is ours; the item stays a written book.
+write(oa / "items" / "kappa_guide.json", {"model": {"type": "minecraft:model", "model": f"{NS}:item/kappa_guide"}})
+write(oa / "models" / "item" / "kappa_guide.json", {"parent": "minecraft:item/generated", "textures": {"layer0": f"{NS}:item/kappa_guide"}})
 
 shaped("fairy_jar", ["GNG", "G G", "GGG"], {"G": "minecraft:glass", "N": "minecraft:iron_nugget"}, 2)
 shaped("kappa_extractor", ["IGI", "IPI", "IRI"], {"I": I, "G": "minecraft:glass", "P": "minecraft:piston", "R": R})
