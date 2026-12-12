@@ -22,3 +22,7 @@
   the solar generator's model (by CyanideX), the wind generator's model parts as its
   `ModelWindGenerator` builds them, and both textures, recoloured to Kappa colours by
   `art/generators.py`; the originals are in `art/mekanism/`.
+
+## Screens
+
+The machine screens use Mekanism's GUI elements (panel, slots, bars, gauges, progress arrows and tabs; MIT, `art/gui_kit/LICENSE-MEKANISM`, shipped as `assets/kappa_tech/licenses/mekanism-gui.txt`) through [Horizon GUI Kit](https://github.com/mxpbxb/horizon-gui-kit).

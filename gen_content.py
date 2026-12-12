@@ -27,6 +27,10 @@ def write(path, value):
 
 
 subprocess.run([sys.executable, "-I", str(HERE / "art" / "make_art.py"), str(oa / "textures")], check=True)
+# Horizon GUI Kit's textures (Mekanism's GUI elements, MIT; art/gui_kit/LICENSE-MEKANISM), for gui_kit.rs.
+shutil.copytree(HERE / "art" / "gui_kit", oa / "textures" / "gui" / "kit", ignore=shutil.ignore_patterns("LICENSE*"))
+(oa / "licenses").mkdir(parents=True, exist_ok=True)
+(oa / "licenses" / "mekanism-gui.txt").write_bytes((HERE / "art" / "gui_kit" / "LICENSE-MEKANISM").read_bytes())
 lang = {}
 
 # ---- Blocks: id, name, front texture or None (a block the same all round), light ----
@@ -354,6 +358,10 @@ write(out / "data" / "minecraft" / "tags" / "block" / "mineable" / "pickaxe.json
       {"replace": False, "values": [f"{NS}:{b[0]}" for b in BLOCKS] + [f"{NS}:doll_charger"] + [f"{NS}:{c[0]}" for c in CELLS]
        + [f"{NS}:{g[0]}" for g in GENERATORS] + [f"{NS}:{p[0]}" for p in PIPES] + [f"{NS}:{c[0]}" for c in CHESTS]})
 
+# The machines' screens (mod/src/screens.rs): one slot and their numbers, in 16-bit halves.
+for machine in ("kappa_extractor", "kappa_boiler", "moisture_turbine", "solar_generator", "wind_generator", "doll_charger"):
+    write(od / "horizon" / "menu" / f"{machine}.json", {"slots": 1, "data_slots": 18})
+
 # ---- Items: id, name, stack size, rarity ----
 ITEMS = [
     ("fairy_jar", "Fairy Jar", 16, "common"),
@@ -439,6 +447,36 @@ def shaped(result, pattern, key, count=1):
 
 
 I, R = "minecraft:iron_ingot", "minecraft:redstone"
+
+# The Kappa Guide: a written book that teaches the mod, crafted from a book and a Kappa Alloy.
+GUIDE = [
+    "§lKappa Guide§r\nNitori's notes.\n\n1 Alloys\n2 Fairy power\n3 Boiler\n4 Turbine\n5 Sun and wind\n6 Cells\n7 Pipes\n8 Wrench\n9 Storage\n10 Dolls",
+    "§l1 Alloys§r\n\nKappa Alloy: an iron ingot and a gold ingot, shapeless.\n\nUpgraded Kappa Alloy: put Kappa Alloy and diamonds in a Metallurgic Infuser and give it power.",
+    "§l1 Alloys§r\n\nGiga Kappa Alloy: four Upgraded Kappa Alloy, four gold blocks and a netherite ingot.\n\nThe better machines and cells need the better alloys.",
+    "§l2 Fairy power§r\n\nCraft Fairy Jars and use one on a fairy to catch it. A jar holds up to 8 of one kind.\n\nPut jars (or Gensokyo Blooms) in a Kappa Extractor: it makes Fairy Milk and Bloom Nectar.",
+    "§l2 Fairy power§r\n\nThe jar comes back out with its fairies still in it, so a jar can be milked again and again.\n\nRarer fairies give more milk.",
+    "§l3 Boiler§r\n\nThe Kappa Boiler boils Fairy Milk into steam and a little power, and Bloom Nectar into lots of power.\n\nIt needs heat first.",
+    "§l3 Boiler§r\n\nHeat comes from lava buckets, fire charges, burning furnaces joined by Kappa Gas Pipes, or its own power.\n\nA Fairy Jar on top is milked straight in.",
+    "§l4 Turbine§r\n\nThe Moisture Turbine turns steam from a boiler (through gas pipes or beside it) into power.\n\nEach side in water gives a little more, even with no steam.",
+    "§l5 Sun and wind§r\n\nSolar Generator: 20 FE a tick in sunlight under open sky.\n\nWind Generator: more power the higher it is (24 FE/t at Y 24, 192 at Y 255). It needs open air above.",
+    "§l6 Cells§r\n\nKappa Cells store power: 6.4M, 25.6M and 102.4M FE.\n\nAn item in a cell's or a generator's slot is charged. A charged cell powers Nitori from her battery slot.",
+    "§l7 Pipes§r\n\nEnergy, item and gas pipes join the blocks beside them.\n\nPipes only pull from blocks you tell them to, and send what they pull to every other block on the pipe.",
+    "§l8 Wrench§r\nUse it on a block beside a pipe.\n1st: pipes pull\n2nd: disconnected\n3rd: normal again\n\nPipe upgrades on a pulled block make it faster.",
+    "§l9 Storage§r\n\nChest upgrades turn a chest into iron, gold, diamond, obsidian and netherite chests with the items kept.\n\nA Kappa Terminal shows every container its Network Cables reach as one store.",
+    "§l10 Dolls§r\n\nA Doll Charger spends power to look after Alice Dolls near it.\n\nThe Nitori Doll builds what a structure block shows, from the chest by her anchor, on 100 FE a block.",
+    "§lScreens§r\n\nRight-click a machine with an empty hand to open its screen: power, steam, heat and what it works on.\n\nHover the bars for the numbers.\n\nGood luck, engineer!",
+]
+for page in GUIDE:
+    # 14 lines of about 19 characters fit a page.
+    assert sum(1 + max(len(line) - 1, 0) // 19 for line in page.replace("§l", "").replace("§r", "").split("\n")) <= 14, page
+write(od / "recipe" / "kappa_guide.json", {
+    "type": "minecraft:crafting_shapeless", "category": "misc",
+    "ingredients": ["minecraft:book", f"{NS}:kappa_alloy"],
+    "result": {"id": "minecraft:written_book", "count": 1, "components": {
+        "minecraft:written_book_content": {"title": "Kappa Guide", "author": "Nitori Kawashiro", "generation": 0,
+                                           "resolved": True, "pages": GUIDE}}},
+})
+
 shaped("fairy_jar", ["GNG", "G G", "GGG"], {"G": "minecraft:glass", "N": "minecraft:iron_nugget"}, 2)
 shaped("kappa_extractor", ["IGI", "IPI", "IRI"], {"I": I, "G": "minecraft:glass", "P": "minecraft:piston", "R": R})
 shaped("kappa_boiler", ["III", "IFI", "IRI"], {"I": I, "F": "minecraft:furnace", "R": R})

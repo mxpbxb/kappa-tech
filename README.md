@@ -12,11 +12,16 @@ A Touhou power and storage mod for [Horizon](https://playhorizon.dev): Kappa mac
 - **Giga Kappa Alloy.** Four Upgraded Kappa Alloy, four gold blocks and a netherite ingot.
 - **Doll Charger.** Spends power to look after [Alice Dolls Restringed](https://playhorizon.dev/mods/alice_dolls_native)' dolls nearby.
 - **Metallurgic Infuser.** Works like Mekanism's. Infuse Kappa Alloy (an iron ingot and a gold ingot) with diamond to get Upgraded Kappa Alloy.
-- **Kappa pipes**, with Pipez's models and textures: energy, item and gas pipes. The item pipe is made with Upgraded Kappa Alloy. The Kappa Wrench (Pipez's, in Kappa teal) tells them what to pull from.
+- **Kappa pipes**, with Pipez's models and textures: energy, item and gas pipes. The item pipe is made with Upgraded Kappa Alloy. The Kappa Wrench (Pipez's, in Kappa teal), used on a block beside a pipe, makes the pipe pull from it, then disconnects it, then puts it back to normal. Pulling ends puff sparks or swirls while something moves.
 - **Pipe upgrades**, after Pipez's: basic, improved, advanced and ultimate (and a creative-only infinity). Used on a block the pipes pull from, one speeds what they pull from it, up to 131,072 FE and 64 items a tick.
 - **Iron Chests**: iron (54 slots), gold (81), diamond, obsidian and netherite (108 each). They aren't crafted. A chest upgrade (8 of the tier's material around an Upgraded Kappa Alloy), used on a chest, turns it into the next tier in place with its items kept. The chain is wood → iron → gold → diamond → obsidian → netherite.
 - **Kappa Terminal and Network Cable** (a purple Pipez pipe). Every container the cables reach (and those beside the terminal) shows as one store you can search (`@mod` too), sort, take from and put away into.
   - Its crafting grid crafts from the store, and the recipe book and JEI's "+" fill the grid from it.
+
+- **Kappa Guide.** A book and a Kappa Alloy craft a written guide to all of the above.
+- **Screens.** Every machine opens a Mekanism-style screen with an empty hand: its power, steam, heat and work, with a slot (what it works on, or an item to charge). They're drawn with [Horizon GUI Kit](https://github.com/mxpbxb/horizon-gui-kit).
+
+- **Experience Energy and Point Energy**, kept with each player. Nothing makes them yet. Experience Energy is FE made into flat levels, 50,000 FE each with no climb, shown as a blue `+22` after your experience level. Neither does anything yet.
 
 ## Building
 
