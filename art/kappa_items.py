@@ -3,6 +3,7 @@ art/user/items/ (which make_art.py copies as they are). Pure Python.
 
 - kappa_wrench: Pipez's wrench (henkelmax, used with permission), its greys turned Kappa teal.
 - the five pipe upgrades: Pipez's, their green chevrons turned Kappa teal.
+- purple_pipe (art/pipez/): Pipez's item pipe turned purple, hue only, for the Kappa Network Cable.
 - gensokyo_bloom: Botania's Daybloom (Vazkii, Botania License), as it is.
 - fairy_milk and bloom_nectar: Botania's mana bottle, its mana turned milk white and nectar gold.
 
@@ -90,6 +91,21 @@ def recolour(src, dst, pick, stops, lo=40, hi=230):
     write(dst, w, h, out)
 
 
+def hue_shift(src, dst, hue):
+    """src with every pixel hue set to hue (0 to 1), its saturation and brightness kept."""
+    import colorsys
+    w, h, px = read(src)
+    out = []
+    for row in px:
+        line = []
+        for c in row:
+            hh, ss, vv = colorsys.rgb_to_hsv(c[0] / 255, c[1] / 255, c[2] / 255)
+            r, g, b = colorsys.hsv_to_rgb(hue, ss, vv)
+            line.append((round(r * 255), round(g * 255), round(b * 255), c[3]))
+        out.append(line)
+    write(dst, w, h, out)
+
+
 def grey(c):
     return max(c[:3]) - min(c[:3]) <= 24
 
@@ -105,6 +121,7 @@ def blue(c):
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     pz, bo = HERE / "pipez", HERE / "botania"
+    hue_shift(pz / "item_pipe.png", pz / "purple_pipe.png", 280 / 360)
     recolour(pz / "wrench.png", OUT / "kappa_wrench.png", grey, TEAL)
     for tier in ("basic", "improved", "advanced", "ultimate", "infinity"):
         recolour(pz / f"{tier}_upgrade.png", OUT / f"{tier}_pipe_upgrade.png", green, TEAL, 60, 220)

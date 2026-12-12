@@ -805,8 +805,14 @@ mod tests {
     fn every_recipe_type_is_synced() {
         assert!(!crate::recipes::SYNCED_TYPES.contains(&"minecraft:crafting"));
         for (path, json) in crate::recipes::FILES {
-            let at = json.find("\"type\":\"").expect(path) + 8;
-            let kind = &json[at..at + json[at..].find('"').unwrap()];
+            // Each "type" value, compact or spaced; a load condition's is not the recipe's.
+            let kinds: Vec<&str> = json
+                .split("\"type\"")
+                .skip(1)
+                .filter_map(|rest| rest.trim_start().strip_prefix(':')?.trim_start().strip_prefix('"')?.split('"').next())
+                .filter(|k| !k.starts_with("neoforge:"))
+                .collect();
+            let kind = *kinds.first().expect(path);
             assert!(crate::recipes::SYNCED_TYPES.contains(&kind), "{path}: {kind}");
         }
     }

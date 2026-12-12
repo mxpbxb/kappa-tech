@@ -278,7 +278,7 @@ PIPES = [
     ("kappa_network_cable", "Kappa Network Cable", [f"{NS}:kappa_terminal", f"{NS}:metallurgic_infuser"] + CONTAINERS),
 ]
 # The pipes drawn with Pipez's models and textures (the cable keeps its own).
-PIPEZ = ("kappa_energy_pipe", "kappa_item_pipe", "kappa_gas_pipe")
+PIPEZ = ("kappa_energy_pipe", "kappa_item_pipe", "kappa_gas_pipe", "kappa_network_cable")
 PIPEZ_DISPLAY = {
     "thirdperson_righthand": {"translation": [0, 1.5, 0], "scale": [0.5, 0.5, 0.5]},
     "thirdperson_lefthand": {"translation": [0, 1.5, 0], "scale": [0.5, 0.5, 0.5]},
@@ -450,17 +450,19 @@ write(od / "recipe" / "kappa_alloy.json", {
 })
 # The Nitori Doll (Alice Dolls) is crafted from Upgraded Kappa Alloy round a doll core, the way
 # Alice Dolls crafts its dolls. Without Alice Dolls the game skips this recipe.
-write(od / "recipe" / "nitori_doll.json", {
+# Written as upstream's 0.4.1 has it (conditions first, two-space indent), and read by
+# recipes.rs with include_str!: only loaded when Alice Dolls has both items.
+(od / "recipe").mkdir(parents=True, exist_ok=True)
+(od / "recipe" / "nitori_doll.json").write_text(json.dumps({
+    "neoforge:conditions": [{"type": "neoforge:item_exists", "item": "alice_dolls:doll_core"},
+                            {"type": "neoforge:item_exists", "item": "alice_dolls:nitori_doll"}],
     "type": "minecraft:crafting_shaped", "category": "misc", "pattern": ["UWU", "WHW", "UWU"],
     "key": {"U": f"{NS}:upgraded_kappa_alloy", "W": "#minecraft:wool", "H": "alice_dolls:doll_core"},
     "result": {"id": "alice_dolls:nitori_doll"},
-    # Upstream's 0.4.1: only loaded when Alice Dolls has both items.
-    "neoforge:conditions": [{"type": "neoforge:item_exists", "item": "alice_dolls:doll_core"},
-                            {"type": "neoforge:item_exists", "item": "alice_dolls:nitori_doll"}],
-})
+}, indent=2) + chr(10), encoding="utf-8")
 shaped("kappa_cell", ["GRG", "RDR", "GRG"], {"G": "minecraft:gold_ingot", "R": "minecraft:redstone_block", "D": "minecraft:diamond"})
 shaped("kappa_energy_pipe", ["IRI"], {"I": I, "R": R}, 8)
-shaped("kappa_item_pipe", ["IAI"], {"I": I, "A": f"{NS}:kappa_alloy"}, 16)
+shaped("kappa_item_pipe", ["IAI"], {"I": I, "A": f"{NS}:upgraded_kappa_alloy"}, 16)
 shaped("kappa_gas_pipe", ["IBI"], {"I": I, "B": "minecraft:bucket"}, 8)
 shaped("kappa_wrench", ["I I", " G ", " I "], {"I": I, "G": "minecraft:green_dye"})
 # Pipe upgrades, as Pipez's are crafted, each from the one before; Kappa Alloy in the first and
@@ -502,6 +504,9 @@ rust = ["//! This mod's recipes, written by gen_content.py: handed to the server
         'pub const SYNCED_TYPES: &[&str] = &[' + ", ".join(f'"{t}"' for t in SYNCED) + '];', "",
         "/// `recipe/<namespace>:<path>` and the recipe's JSON.", "pub const FILES: &[(&str, &str)] = &["]
 for f in sorted((od / "recipe").glob("*.json")):
+    if f.stem == "nitori_doll":
+        rust += ["    (", f'        "recipe/{NS}:{f.stem}",', f'        include_str!("../data/{NS}/recipe/{f.name}"),', "    ),"]
+        continue
     rust.append(f'    ("recipe/{NS}:{f.stem}", r##"{json.dumps(json.loads(f.read_text()), separators=(",", ":"))}"##),')
 rust.append("];")
 (out / "src" / "recipes.rs").write_text("\n".join(rust) + "\n", encoding="utf-8")

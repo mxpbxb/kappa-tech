@@ -250,8 +250,8 @@ def main():
     b.mkdir(parents=True, exist_ok=True)
     for kind in ("energy", "item", "gas"):
         shutil.copyfile(pz / f"{kind}_pipe.png", b / f"kappa_{kind}_pipe.png")
-    # The Kappa Terminal's network cable: dark, with a band of the Kappa Cell's teal.
-    save(pipe(D1, D2, (77, 165, 168)), b / "kappa_network_cable.png")
+    # The Kappa Terminal's network cable: Pipez's pipe in purple (kappa_items.py makes it).
+    shutil.copyfile(pz / "purple_pipe.png", b / "kappa_network_cable.png")
     # Iron Chests' chests and upgrades (art/ironchest/, GPL-3.0): the chests' 64 x 64 model
     # textures, their break particles and the upgrade items.
     ic = Path(__file__).resolve().parent / "ironchest"

@@ -13,6 +13,8 @@
 - The energy, item and gas pipes' models and textures, the wrench and the pipe upgrades' textures
   are Pipez's (henkelmax, https://github.com/henkelmax/pipez), used with permission; `art/pipez/`.
   The wrench and the upgrades' chevrons are recoloured to the Kappa teal (`art/kappa_items.py`).
+  The Network Cable is Pipez's pipe model with its item pipe texture turned purple
+  (`art/kappa_items.py`).
 - The Gensokyo Bloom is Botania's Daybloom, and Fairy Milk and Bloom Nectar its mana bottle
   recoloured (Vazkii, https://github.com/VazkiiMods/Botania, under the Botania License); `art/botania/`.
 - The Kappa Extractor's face is the user's own drawing.
