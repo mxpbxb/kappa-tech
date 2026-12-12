@@ -53,7 +53,7 @@ for block, name, front, light in BLOCKS:
     write(od / "horizon" / "block" / f"{block}.json", {
         "template": "minecraft:iron_block",
         "properties": {"hardness": 3.5, "explosion_resistance": 6.0, "sounds": "minecraft:iron_block",
-                       "light": light, "requires_tool": True},
+                       "light": light, "requires_tool": False},
         "item": True,
     })
     side, top = f"{NS}:block/{block}_side", f"{NS}:block/{block}_top"
@@ -79,7 +79,7 @@ charger_shapes = {"properties": ["facing"],
 write(od / "horizon" / "block" / "doll_charger.json", {
     "template": "minecraft:stonecutter",
     "properties": {"hardness": 3.5, "explosion_resistance": 6.0, "sounds": "minecraft:iron_block",
-                   "light": 4, "requires_tool": True},
+                   "light": 4, "requires_tool": False},
     "item": True,
     "shapes": charger_shapes,
     "collision_shapes": charger_shapes,
@@ -105,7 +105,7 @@ for cell, name, rarity in CELLS:
     write(od / "horizon" / "block" / f"{cell}.json", {
         "template": "minecraft:iron_block",
         "properties": {"hardness": 3.5, "explosion_resistance": 6.0, "sounds": "minecraft:iron_block",
-                       "requires_tool": True},
+                       "requires_tool": False},
         "item": True,
     })
     write(oa / "models" / "block" / f"{cell}.json",
@@ -128,7 +128,7 @@ for gen, name, shape in GENERATORS:
     write(od / "horizon" / "block" / f"{gen}.json", {
         "template": "minecraft:stonecutter",
         "properties": {"hardness": 3.5, "explosion_resistance": 6.0, "sounds": "minecraft:iron_block",
-                       "requires_tool": True},
+                       "requires_tool": False},
         "item": True,
         "shapes": shape,
         "collision_shapes": shape,
@@ -243,7 +243,7 @@ for chest, name, slots, hardness, resistance, particle in CHESTS:
     write(od / "horizon" / "block" / f"{chest}.json", {
         "template": "minecraft:stonecutter",
         "properties": {"hardness": hardness, "explosion_resistance": resistance, "sounds": "minecraft:iron_block",
-                       "requires_tool": True},
+                       "requires_tool": False},
         "item": True,
         "shapes": CHEST_SHAPE,
         "collision_shapes": CHEST_SHAPE,
@@ -348,6 +348,8 @@ for pipe, name, joins in PIPES:
     lang[f"block.{NS}.{pipe}"] = lang[f"item.{NS}.{pipe}"] = name
 
 
+# Every block drops whatever breaks it (no requires_tool); these break faster with a pickaxe,
+# and faster the better the pickaxe, as vanilla's mining speed goes.
 write(out / "data" / "minecraft" / "tags" / "block" / "mineable" / "pickaxe.json",
       {"replace": False, "values": [f"{NS}:{b[0]}" for b in BLOCKS] + [f"{NS}:doll_charger"] + [f"{NS}:{c[0]}" for c in CELLS]
        + [f"{NS}:{g[0]}" for g in GENERATORS] + [f"{NS}:{p[0]}" for p in PIPES] + [f"{NS}:{c[0]}" for c in CHESTS]})
