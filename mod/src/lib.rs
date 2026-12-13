@@ -35,6 +35,7 @@ mod energies;
 mod altar_schematic;
 mod shrine;
 mod gadget;
+mod shrine_net;
 
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
@@ -93,7 +94,7 @@ pub fn tooltip_for(item: &str) -> Option<&'static str> {
         "kappa_tech:diamond_chest" => "108 slots. Upgrade it in place with a Diamond to Obsidian Chest Upgrade",
         "kappa_tech:obsidian_chest" => "108 slots, and stands up to explosions. Upgrade it in place with an Obsidian to Netherite Chest Upgrade",
         "kappa_tech:netherite_chest" => "108 slots, and stands up to explosions",
-        shrine::SHRINE => "A shrine of Mountain of Faith: right-click it for your faith menu",
+        shrine::SHRINE => "A wireless energy controller, after XNet's",
         "kappa_tech:wood_to_iron_chest_upgrade" => "Use it on a wooden chest: it becomes an Iron Chest, its items kept",
         "kappa_tech:iron_to_gold_chest_upgrade" => "Use it on an Iron Chest: it becomes a Gold Chest, its items kept",
         "kappa_tech:gold_to_diamond_chest_upgrade" => "Use it on a Gold Chest: it becomes a Diamond Chest, its items kept",
@@ -649,7 +650,7 @@ impl ItemPart for Tooltips {
             return;
         }
         if id == shrine::SHRINE {
-            for line in shrine::item_lines() {
+            for line in shrine_net::item_lines() {
                 event.lines.push((Text::literal(line), u32::MAX));
             }
             return;
@@ -817,7 +818,8 @@ impl mod_api::Hooks for Mod {
             *event.cancellation_result = InteractionResult::SuccessServer;
             return Flow::Cancel;
         }
-        let handled = pipes::wrench_click(host, event.click).is_some()
+        let handled = shrine_net::click_block(host, event.click).is_some()
+            || pipes::wrench_click(host, event.click).is_some()
             || pipes::upgrade_click(host, event.click).is_some()
             || cell::click_block(host, event.click).is_some()
             || infuser::click_block(host, event.click).is_some()
@@ -913,11 +915,13 @@ impl mod_api::Hooks for Mod {
     /// The faith menu's clicks.
     fn menu_clicked(&self, host: &mut dyn ServerHost, event: &mut mod_api::MenuClickedEvent) {
         shrine::menu_clicked(host, event);
+        shrine_net::menu_clicked(host, event);
         gadget::menu_clicked(host, event);
     }
 
     fn menu_closed(&self, _: &mut dyn ServerHost, event: &mut mod_api::MenuClosedEvent) {
         shrine::menu_closed(event);
+        shrine_net::menu_closed(event);
         gadget::menu_closed(event);
     }
 
@@ -940,6 +944,7 @@ impl mod_api::Hooks for Mod {
         let tick = TICKS.fetch_add(1, Ordering::Relaxed);
         pipes::energy_tick(host);
         gadget::tick(host);
+        shrine_net::tick(host);
         terminal::tick(host, tick);
         pipes::item_tick(host, tick);
         if tick % 5 == 0 {
@@ -949,6 +954,7 @@ impl mod_api::Hooks for Mod {
             pipes::cut_arms(host);
             energies::tick(host);
             shrine::tick(host);
+            shrine_net::refresh(host);
             second(host);
         }
     }

@@ -325,15 +325,6 @@ pub fn click_block(host: &mut dyn ServerHost, click: &mod_api::BlockClick<'_>) -
     let level = player.level(host)?;
     let here = level.block(host, click.pos)?.id(host);
     let me = click.player;
-    if here == SHRINE {
-        if click.stack.is_some() && player.is_secondary_use_active(host) == Some(true) {
-            return None;
-        }
-        if crate::fresh_click(me) {
-            open(host, me);
-        }
-        return Some(());
-    }
     if here != POST && here != TORII {
         return None;
     }
@@ -379,15 +370,6 @@ pub fn click_block(host: &mut dyn ServerHost, click: &mod_api::BlockClick<'_>) -
         }
     }
     Some(())
-}
-
-/// The shrine item's tooltip.
-pub fn item_lines() -> Vec<String> {
-    vec![
-        "§7A shrine of Mountain of Faith. Right-click: your faith, and sending it".to_owned(),
-        "§7Faith gathers at Faith Altars: see the Kappa Guide".to_owned(),
-        format!("§8One {UNIT} is worth about {FE_WORTH} FE, but never becomes FE"),
-    ]
 }
 
 // ---- The faith menu: a chest menu of the old kind ----

@@ -635,6 +635,8 @@ GUIDE = [
     "§l12 One pool§r\n\nWhat you build round your altars later will add to the rate, and that adds up.\n\nA broken altar stops: form it again.",
     "§l12 Sending§r\nRight-click your altar with an empty hand: your faith, and the players online.\n\nPick a head, set 1 to 50 ☆E every 5 ticks, and Send.",
     "§l12 Sending§r\n\nIt goes from your pool to theirs until you Stop, leave, or run out.\n\nNobody is shown where anyone is: only names.",
+    "§l12 Shrine§r\nThe Faith Shrine moves FE without cables, as XNet does, up to 500 blocks.\n\nSneak + right-click it, then sneak + right-click energy blocks to link them.",
+    "§l12 Shrine§r\nRight-click it for its menu. Each link:\nleft: insert/extract\nright: rate\nshift-left: priority\nshift-right: unlink\n\nHigh priority goes first.",
     "§l13 Gadget§r\nThe Building Gadget, from Building Gadgets.\n\nSneak + right-click a block to pick it. Right-click to build it, up to 32 blocks away.",
     "§l13 Gadget§r\nEach block takes one from your inventory and 50 FE. It holds 500,000 FE: charge it in any charger slot.",
     "§l13 Keys§r\nG: its menu, the 8 modes and settings\nR: range, 1 to 15\nU: undo (last 10)\nH: anchor what is shown, to build it later\n\nA blue ghost shows what it builds.",
@@ -693,6 +695,10 @@ shaped("kappa_energy_pipe", ["IRI"], {"I": I, "R": R}, 8)
 shaped("kappa_item_pipe", ["IAI"], {"I": I, "A": f"{NS}:upgraded_kappa_alloy"}, 16)
 shaped("kappa_gas_pipe", ["IBI"], {"I": I, "B": "minecraft:bucket"}, 8)
 shaped("kappa_wrench", ["I I", " G ", " I "], {"I": I, "G": "minecraft:green_dye"})
+# The Faith Shrine, a wireless energy controller: XNet's controller recipe, an Upgraded Kappa
+# Alloy for its machine frame.
+shaped("faith_shrine", ["PCP", "rFr", "igi"], {"P": "minecraft:repeater", "C": "minecraft:comparator", "r": R,
+                                               "F": f"{NS}:upgraded_kappa_alloy", "i": I, "g": "minecraft:gold_ingot"})
 # The Building Gadget, crafted as in Building Gadgets 2.
 shaped("building_gadget", ["IRI", "DRD", "ILI"], {"I": I, "R": R, "D": "minecraft:diamond", "L": "minecraft:lapis_lazuli"})
 for _id, _name in (("gadget_menu", "Building Gadget menu"), ("gadget_range", "Building Gadget range"),

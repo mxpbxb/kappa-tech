@@ -527,6 +527,32 @@ fn energy_end(host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3], side: D
     }
 }
 
+/// Whether the block at `pos` holds energy reached from `side` (for the Faith Shrine's links).
+pub fn energy_end_at(host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3], side: Direction, block: &str) -> Option<()> {
+    energy_end(host, level, pos, side, block).map(|_| ())
+}
+
+/// Whether a block is one of Kappa's generators (a linked one starts as Extract).
+pub fn is_generator(block: &str) -> bool {
+    matches!(Kind::of_block(block), Some(Kind::Boiler | Kind::Turbine | Kind::Solar | Kind::Wind))
+}
+
+/// Moves up to `max` FE between two energy blocks of one level, each reached from its side.
+pub fn move_at(
+    host: &mut dyn ServerHost,
+    level: LevelRef,
+    dimension: &str,
+    (fpos, fside): ([i32; 3], Direction),
+    (tpos, tside): ([i32; 3], Direction),
+    max: u32,
+) -> u32 {
+    let Some(fblock) = crate::block_at(host, level, fpos) else { return 0 };
+    let Some(tblock) = crate::block_at(host, level, tpos) else { return 0 };
+    let Some(from) = energy_end(host, level, fpos, fside, &fblock) else { return 0 };
+    let Some(to) = energy_end(host, level, tpos, tside, &tblock) else { return 0 };
+    move_between(host, dimension, (&from, fpos), (&to, tpos), max)
+}
+
 /// Moves up to `max` from `from` (at `fpos`) to `to` (at `tpos`): how much moved. A Kappa machine
 /// gives only what a boiler has made, and takes into a charger or a boiler (to heat with).
 fn move_between(

@@ -30,6 +30,8 @@
   https://github.com/Direwolf20-MC/BuildingGadgets2): its modes, keys, energy and recipe as upstream's,
   and its texture recoloured to Kappa teal with a Nitori-blue screen (`art/buildinggadgets2/`, with
   upstream's LICENSE and `recolour.py`).
+- The Faith Shrine's wireless energy network works as XNet's controller and energy channel (McJty,
+  MIT, https://github.com/McJtyMods/XNet), and is crafted as XNet's controller.
 
 ## Screens
 
