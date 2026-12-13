@@ -166,8 +166,8 @@ write(oa / "models" / "block" / "faith_shrine.json", {
     "elements": elements,
 })
 write(od / "horizon" / "block" / "faith_shrine.json", {
-    "template": "minecraft:lantern",
-    "properties": {"hardness": 2.0, "explosion_resistance": 6.0, "sounds": "minecraft:wood", "light": 7,
+    "template": "minecraft:iron_block",
+    "properties": {"hardness": 2.0, "explosion_resistance": 6.0, "sounds": "minecraft:oak_planks", "light": 7,
                    "requires_tool": False},
     "shapes": {"default": [[0.0, 0.0, 0.0, 1.0, 1.0, 1.0]]},
     "item": True,
