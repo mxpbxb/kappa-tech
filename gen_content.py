@@ -177,9 +177,7 @@ write(oa / "blockstates" / "faith_shrine.json", {"variants": {"": {"model": f"{N
 write(od / "loot_table" / "blocks" / "faith_shrine.json", {"type": "minecraft:block", "pools": [{
     "rolls": 1, "conditions": [{"condition": "minecraft:survives_explosion"}],
     "entries": [{"type": "minecraft:item", "name": f"{NS}:faith_shrine"}]}]})
-write(od / "horizon" / "menu" / "faith_shrine.json", {"slots": 1, "data_slots": 0})
 lang[f"block.{NS}.faith_shrine"] = lang[f"item.{NS}.faith_shrine"] = "Faith Shrine"
-lang[f"container.{NS}.faith_shrine"] = "Faith Shrine"
 
 # ---- The Kappa Cells: the user's texture on every face, the Upgraded one's border red and the
 # Giga one's gold (art/generators.py). No loot table: breaking one drops it with its energy, from
@@ -529,6 +527,72 @@ def shaped(result, pattern, key, count=1):
 
 I, R = "minecraft:iron_ingot", "minecraft:redstone"
 
+# ---- The Faith Altar's schematic (Little Maid's altar layout in Touhou Items' blocks) ----
+import gzip, struct  # noqa: E402,E401
+
+
+def _nbt_str(v):
+    b = v.encode("utf-8")
+    return struct.pack(">H", len(b)) + b
+
+
+def _nbt_payload(tag, v):
+    if tag == 3:
+        return struct.pack(">i", v)
+    if tag == 8:
+        return _nbt_str(v)
+    if tag == 9:
+        kind, items = v
+        return bytes([kind]) + struct.pack(">i", len(items)) + b"".join(_nbt_payload(kind, i) for i in items)
+    if tag == 10:
+        out = b""
+        for name, (t, val) in v.items():
+            out += bytes([t]) + _nbt_str(name) + _nbt_payload(t, val)
+        return out + b"\x00"
+    raise ValueError(tag)
+
+
+def altar_cells():
+    """`altar_north`: x across, y up, z from the front; the torii at the back (z 7)."""
+    post, torii = "thkaguyamod:holy_stone", "thkaguyamod:onbashira_pillar"
+    cells = []
+    for x, z in [(2, 0), (5, 0), (0, 2), (7, 2), (0, 5), (7, 5)]:
+        cells += [((x, y, z), post, {}) for y in range(3)]
+    for x in (2, 5):
+        cells += [((x, y, 7), torii, {"axis": "y"}) for y in (0, 1, 2, 4)]
+    for y in (3, 5):
+        cells += [((x, y, 7), torii, {"axis": "x"}) for x in range(1, 7)]
+    return cells
+
+
+def altar_nbt():
+    palette, blocks = [], []
+    for pos, name, props in altar_cells():
+        state = (name, tuple(sorted(props.items())))
+        if state not in palette:
+            palette.append(state)
+        blocks.append({"pos": (9, (3, list(pos))), "state": (3, palette.index(state))})
+    pal = []
+    for name, props in palette:
+        c = {"Name": (8, name)}
+        if props:
+            c["Properties"] = (10, {k: (8, v) for k, v in props})
+        pal.append(c)
+    root = {
+        "DataVersion": (3, 5023),
+        "size": (9, (3, [8, 6, 8])),
+        "palette": (9, (10, pal)),
+        "blocks": (9, (10, blocks)),
+        "entities": (9, (10, [])),
+    }
+    raw = b"\x0a" + _nbt_str("") + _nbt_payload(10, root)
+    return gzip.compress(raw, mtime=0)
+
+
+assert len(altar_cells()) == 38
+(out / "schematic").mkdir(exist_ok=True)
+(out / "schematic" / "kappa_faith_altar.nbt").write_bytes(altar_nbt())
+
 # The Kappa Guide: a written book that teaches the mod, crafted from a book and a Kappa Alloy.
 GUIDE = [
     "§lKappa Guide§r\nNitori's notes.\n1 Alloys\n2 Fairy power\n3 Boiler\n4 Turbine\n5 Sun and wind\n6 Cells\n7 Pipes\n8 Wrench\n9 Storage\n10 Dolls\n11 Energies\n12 Faith",
@@ -550,19 +614,32 @@ GUIDE = [
     "§l10 Dolls§r\n\nA Doll Charger spends power to look after Alice Dolls near it.\n\nNitori runs on FE: 100 a block, her own 10,000, and her battery.",
     "§l10 Nitori§r\n\nShe builds your Horizonmatica placement with blocks from the chest by her anchor.\n\nA Doll Charger beside her anchor is her home: she charges on it.",
     "§l11 Energies§r\n\nExperience Energy: FE made into flat levels, 50,000 FE each. A blue +N after your level.\n\nPoint Energy: kept.\n\nNothing makes either yet.",
-    "§l12 Faith§r\n\nFaith Energy (☆E) gathers at Faith Shrines.\n\nOne ☆E is worth about 400 FE, but ☆E never becomes FE.\n\nIt is for carrying and managing the other energies.",
-    "§l12 Faith Shrine§r\n\nCraft: 3 Enchanted Rope over Onbashira, a Faith item and Onbashira, over 3 Compact Stone.\n\nA shrine is yours when you set it down.",
-    "§l12 The frame§r\nAn 8 by 8 square, as Little Maid's altar.\n\nHoly Stone posts, 3 high: front row at 3 and 6; both sides at rows 3 and 6.\n\nShrine: on the ground in the middle 2 by 2.",
+    "§l12 Faith§r\n\nFaith Energy (☆E) gathers at Faith Altars.\n\nOne ☆E is worth about 400 FE, but ☆E never becomes FE.\n\nIt is for carrying and managing the other energies.",
+    "§l12 Faith Altar§r\nLittle Maid's altar, in Touhou Items blocks: an 8 by 8 square.\n\nHoly Stone posts, 3 high: front row at 3 and 6; both sides at rows 3 and 6.",
     "§l12 The torii§r\nOnbashira, back row:\nlegs at 3 and 6, 3 high\nbeam 2 to 7 on top\none more on each leg\ntop beam 2 to 7\n\nAny side can be the back.",
-    "§l12 One pool§r\n\nAll your shrines share one pool of ☆E, and it has no limit.\n\nA shrine in a whole frame gathers 1 ☆E a minute. A second shrine is no faster.",
-    "§l12 One pool§r\n\nA second shrine only gathers instead when the first isn't loaded.\n\nWhat you build round your shrines later will add to the rate, and that adds up.",
-    "§l12 Sending§r\nRight-click your shrine: your faith, and the players online by name.\n\nPick one, set 1 to 50 ☆E every 5 ticks (right-click the - and + for 10), and Send.",
+    {"raw": {"text": "§l12 Build guide§r\nHorizonmatica shows the altar as ghost blocks where you stand.\n\n", "extra": [
+        {"text": "[Show the altar]", "color": "dark_green", "underlined": True,
+         "click_event": {"action": "run_command", "command": "/hm load kappa_faith_altar"},
+         "hover_event": {"action": "show_text", "value": "/hm load kappa_faith_altar"}},
+        {"text": "\n\nThen move it with Horizonmatica's tool or /hm move."}]}},
+    "§l12 Forming§r\nRight-click the altar's Holy Stone or Onbashira with the Hakurei Gohei.\n\nIt is yours from then on: it gathers 1 ☆E a minute.",
+    "§l12 One pool§r\n\nAll your altars share one pool of ☆E, with no limit.\n\nA second altar is no faster: it only gathers when the first isn't loaded.",
+    "§l12 One pool§r\n\nWhat you build round your altars later will add to the rate, and that adds up.\n\nA broken altar stops: form it again.",
+    "§l12 Sending§r\nRight-click your altar with an empty hand: your faith, and the players online.\n\nPick a head, set 1 to 50 ☆E every 5 ticks, and Send.",
     "§l12 Sending§r\n\nIt goes from your pool to theirs until you Stop, leave, or run out.\n\nNobody is shown where anyone is: only names.",
     "§lTips§r\n\nRight-click a machine with an empty hand for its screen. Hover the bars for numbers.\n\nAny tool mines Kappa blocks; a pickaxe is faster.\n\nGood luck, engineer!",
 ]
+def page_text(page):
+    if isinstance(page, str):
+        return page
+    raw = page["raw"]
+    return raw["text"] + "".join(e["text"] for e in raw.get("extra", []))
+
+
 for page in GUIDE:
     # 14 lines of about 19 characters fit a page.
-    assert sum(1 + max(len(line) - 1, 0) // 19 for line in page.replace("§l", "").replace("§r", "").split("\n")) <= 14, page
+    text = page_text(page)
+    assert sum(1 + max(len(line) - 1, 0) // 19 for line in text.replace("§l", "").replace("§r", "").split("\n")) <= 14, text
 write(od / "recipe" / "kappa_guide.json", {
     "type": "minecraft:crafting_shapeless", "category": "misc",
     "ingredients": ["minecraft:book", f"{NS}:kappa_alloy"],
@@ -599,15 +676,6 @@ write(od / "recipe" / "kappa_alloy.json", {
     "type": "minecraft:crafting_shaped", "category": "misc", "pattern": ["UWU", "WHW", "UWU"],
     "key": {"U": f"{NS}:upgraded_kappa_alloy", "W": "#minecraft:wool", "H": "alice_dolls:doll_core"},
     "result": {"id": "alice_dolls:nitori_doll"},
-}, indent=2) + chr(10), encoding="utf-8")
-# The Faith Shrine, from Touhou Items' blocks and a Faith item: skipped without Touhou Items.
-(od / "recipe" / "faith_shrine.json").write_text(json.dumps({
-    "neoforge:conditions": [{"type": "neoforge:item_exists", "item": f"thkaguyamod:{i}"}
-                            for i in ("rope_block", "onbashira_pillar", "faith_item", "compact_stone")],
-    "type": "minecraft:crafting_shaped", "category": "misc", "pattern": ["RRR", "OFO", "CCC"],
-    "key": {"R": "thkaguyamod:rope_block", "O": "thkaguyamod:onbashira_pillar", "F": "thkaguyamod:faith_item",
-            "C": "thkaguyamod:compact_stone"},
-    "result": {"id": f"{NS}:faith_shrine"},
 }, indent=2) + chr(10), encoding="utf-8")
 shaped("kappa_cell", ["GRG", "RDR", "GRG"], {"G": "minecraft:gold_ingot", "R": "minecraft:redstone_block", "D": "minecraft:diamond"})
 shaped("kappa_energy_pipe", ["IRI"], {"I": I, "R": R}, 8)

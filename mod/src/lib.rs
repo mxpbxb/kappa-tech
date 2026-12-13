@@ -91,7 +91,7 @@ pub fn tooltip_for(item: &str) -> Option<&'static str> {
         "kappa_tech:diamond_chest" => "108 slots. Upgrade it in place with a Diamond to Obsidian Chest Upgrade",
         "kappa_tech:obsidian_chest" => "108 slots, and stands up to explosions. Upgrade it in place with an Obsidian to Netherite Chest Upgrade",
         "kappa_tech:netherite_chest" => "108 slots, and stands up to explosions",
-        shrine::SHRINE => "The hub of faith. Set it in the middle of its frame of Holy Stone and Onbashira: +1 ☆E a minute",
+        shrine::SHRINE => "A shrine of Mountain of Faith: right-click it for your faith menu",
         "kappa_tech:wood_to_iron_chest_upgrade" => "Use it on a wooden chest: it becomes an Iron Chest, its items kept",
         "kappa_tech:iron_to_gold_chest_upgrade" => "Use it on an Iron Chest: it becomes a Gold Chest, its items kept",
         "kappa_tech:gold_to_diamond_chest_upgrade" => "Use it on a Gold Chest: it becomes a Diamond Chest, its items kept",
@@ -158,7 +158,7 @@ pub(crate) fn ticks() -> u64 {
     TICKS.load(Ordering::Relaxed)
 }
 
-fn folder(host: &dyn ServerHost) -> Option<PathBuf> {
+pub(crate) fn folder(host: &dyn ServerHost) -> Option<PathBuf> {
     Some(host.world_dir()?.join(NS))
 }
 
@@ -665,10 +665,6 @@ impl mod_api::IPayloadHandler for TerminalPacket {
             if let Ok(player) = context.player() {
                 terminal::receive_act(player.uuid(), &bytes.0);
             }
-        } else if self.0 == shrine::VIEW_PAYLOAD {
-            if context.client_host().is_ok() {
-                shrine::receive_view(&bytes.0);
-            }
         } else if self.0 == energies::PAYLOAD {
             if context.client_host().is_ok() {
                 energies::receive(&bytes.0);
@@ -744,11 +740,6 @@ impl mod_api::Hooks for Mod {
         }
         // The Kappa Terminal: a crafting grid of the game's own, and the network's items drawn over
         // its screen, sent both ways by payload.
-        // The Faith Shrine: its ☆E kept in its block entity.
-        let shrine_type = r.block_entity_type("faith_shrine").blocks(&[shrine::SHRINE]).build();
-        let _ = r.block_entity_part(&shrine_type, shrine::ShrinePart);
-        let shrine_block = r.block_key(shrine::SHRINE);
-        r.block_container(&shrine_block, shrine::container());
         let terminal_type = r.block_entity_type("kappa_terminal").blocks(&[terminal::TERMINAL]).build();
         let _ = r.block_entity_part(&terminal_type, terminal::TerminalPart);
         let terminal_block = r.block_key(terminal::TERMINAL);
@@ -762,10 +753,6 @@ impl mod_api::Hooks for Mod {
         payloads.optional().play_to_client(
             mod_api::PayloadId(energies::PAYLOAD.into()),
             Some(std::sync::Arc::new(TerminalPacket(energies::PAYLOAD))),
-        );
-        payloads.optional().play_to_client(
-            mod_api::PayloadId(shrine::VIEW_PAYLOAD.into()),
-            Some(std::sync::Arc::new(TerminalPacket(shrine::VIEW_PAYLOAD))),
         );
         payloads.optional().play_to_server(
             mod_api::PayloadId(terminal::ACT_PAYLOAD.into()),
@@ -859,6 +846,16 @@ impl mod_api::Hooks for Mod {
 
     fn client_tick_post(&self, host: &mut dyn ClientHost, _: &mut mod_api::ClientTickPostEvent) {
         terminal::client_tick(host);
+        shrine::client_tick(host);
+    }
+
+    /// The faith menu's clicks.
+    fn menu_clicked(&self, host: &mut dyn ServerHost, event: &mut mod_api::MenuClickedEvent) {
+        shrine::menu_clicked(host, event);
+    }
+
+    fn menu_closed(&self, _: &mut dyn ServerHost, event: &mut mod_api::MenuClosedEvent) {
+        shrine::menu_closed(event);
     }
 
     /// Experience Energy's levels after the experience level over the hotbar.

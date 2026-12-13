@@ -1,51 +1,64 @@
-//! The Faith Shrine and Faith Energy (☆E).
+//! The Faith Altar and Faith Energy (☆E).
 //!
-//! The shrine is Touhou Little Maid's shrine model in Touhou Items' own textures: onbashira, the
-//! shimenawa and the holy stones of Mountain of Faith. It is the hub of faith, not a crafting
-//! altar. Set it in the middle of Little Maid's altar frame, built from Touhou Items' blocks:
+//! The altar is Touhou Little Maid's altar multiblock, built from Touhou Items' blocks of
+//! Mountain of Faith in an 8 by 8 square:
 //!
 //! - six posts of three **Holy Stone** each, two on each side that has no torii;
 //! - a torii of **Onbashira** across the back: two legs of three, a beam over them six wide, two
 //!   short posts on the beam and a top beam six wide.
 //!
-//! **One pool a player.** A shrine belongs to whoever set it down (or, if nobody did, the first
-//! to right-click it), and all of a player's shrines share one pool of ☆E, kept with their other
+//! As Little Maid forms its altar with the Hakurei Gohei, a right-click on the altar's Holy Stone
+//! or Onbashira with Touhou Items' **Hakurei Gohei** forms it and makes it the clicker's. It is
+//! the hub of faith, not a crafting altar. Formed altars are kept in the world's
+//! `kappa_tech/faith_altars.tsv`.
+//!
+//! **One pool a player.** All of a player's altars share one pool of ☆E, kept with their other
 //! energies (`energies.rs`), with no limit. The base rate, 1 ☆E a minute (worth about 400 FE;
-//! nothing turns ☆E into FE), does not stack: a second shrine adds nothing, and is only there to
-//! gather instead when the first isn't loaded. What is built round a shrine later adds to the
+//! nothing turns ☆E into FE), does not stack: a second altar adds nothing, and is only there to
+//! gather instead when the first isn't loaded. What is built round an altar later adds to the
 //! rate, and those additions do stack ([`bonus`]).
 //!
-//! **Sending.** Right-click your shrine for its menu: your faith, and a list of the players online,
-//! by name only (never where they are). Pick one, set 1 to 50 ☆E every 5 ticks, and Send: it goes
-//! from your pool to theirs until you Stop, leave, or run dry.
+//! **Sending.** Right-click your altar with an empty hand for its menu, a chest menu of the old
+//! kind: your faith, and the heads of the players online, by name only (never where they are).
+//! Pick one, set 1 to 50 ☆E every 5 ticks, and Send: it goes from your pool to theirs until you
+//! Stop, leave, or run dry.
 //!
-//! **Light on the server.** A shrine's block entity only notes where it is, once a second. Each
-//! second the shrines' owners are counted; frames are checked only when a minute is up. The pools
-//! are written to disk at most every few seconds, not on every send.
+//! **The Faith Shrine block** (Little Maid's shrine model in Touhou Items' textures) stays, with no
+//! recipe for now: a right-click on one opens your faith menu too.
+//!
+//! **Build guide.** The altar is also a structure file, `kappa_faith_altar.nbt`, which the client
+//! writes into Horizonmatica's `schematics/` folder when it joins a world; the Kappa Guide's
+//! "[Show the altar]" runs `/hm load kappa_faith_altar` to show it as ghost blocks.
+//!
+//! **Light on the server.** Each second the altars' owners are counted (one chunk lookup an
+//! altar); frames are checked only when a minute is up. The pools are written to disk at most
+//! every few seconds, the altars only when one is formed or broken.
 
 use std::collections::HashMap;
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{LazyLock, Mutex};
 
-use mod_api::{
-    BlockEntityPart, BlockEntityTickEvent, BlockEntityTicksEvent, BlockPart, Compound, Host, LevelRef,
-    ServerHost, SoundSource, Tag, Text,
-};
+use mod_api::{Compound, ItemStack, LevelRef, MenuReplace, ServerHost, SoundSource, Tag, Text};
 
 use crate::energies;
 
 pub const SHRINE: &str = "kappa_tech:faith_shrine";
 pub const POST: &str = "thkaguyamod:holy_stone";
 pub const TORII: &str = "thkaguyamod:onbashira_pillar";
+/// What forms an altar, as in Little Maid.
+pub const GOHEI: &str = "thkaguyamod:hakurei_gohei";
 /// How Faith Energy is written.
 pub const UNIT: &str = "☆E";
-/// What a player's shrines gather each minute between them, with nothing built round them yet.
+/// What a player's altars gather each minute between them, with nothing built round them yet.
 pub const BASE_PER_MINUTE: u64 = 1;
 /// What one ☆E is worth in FE, for comparison only: it never becomes FE.
 pub const FE_WORTH: u64 = 400;
 /// The slowest and fastest sending: ☆E every 5 ticks.
 pub const SEND_RATE: (u64, u64) = (1, 50);
-const OWNER_HI: &str = "owner_hi";
-const OWNER_LO: &str = "owner_lo";
+/// The altar's schematic, for Horizonmatica.
+pub const SCHEMATIC: &str = "kappa_faith_altar.nbt";
+const SCHEMATIC_BYTES: &[u8] = include_bytes!("../schematic/kappa_faith_altar.nbt");
 
 /// The frame, as Little Maid's `altar_north` lays it out in an 8 by 8 square: x across, y up, z
 /// back to front (the torii at z 7).
@@ -69,9 +82,6 @@ pub fn frame() -> Vec<([i32; 3], &'static str)> {
     out
 }
 
-/// The four places in the middle of the square where the shrine may stand.
-const MIDDLE: [[i32; 2]; 4] = [[3, 3], [4, 3], [3, 4], [4, 4]];
-
 /// `[x, z]` of the square turned `r` quarter turns.
 fn turn([x, z]: [i32; 2], r: u8) -> [i32; 2] {
     match r % 4 {
@@ -82,33 +92,44 @@ fn turn([x, z]: [i32; 2], r: u8) -> [i32; 2] {
     }
 }
 
-/// Whether `at` (the frame's place → block id) holds a whole frame round a shrine at `pos`, any
-/// way round. The shrine itself is not looked at.
-pub fn framed(pos: [i32; 3], at: &mut dyn FnMut([i32; 3]) -> Option<String>) -> bool {
+/// The frame's blocks in the world, for the square whose corner is `origin`, turned `r`.
+pub fn cells(origin: [i32; 3], r: u8) -> impl Iterator<Item = ([i32; 3], &'static str)> {
+    frame().into_iter().map(move |([x, y, z], block)| {
+        let [tx, tz] = turn([x, z], r);
+        ([origin[0] + tx, origin[1] + y, origin[2] + tz], block)
+    })
+}
+
+/// Whether `at` (place → block id) holds the whole frame at `origin`, turned `r`.
+pub fn whole(origin: [i32; 3], r: u8, at: &mut dyn FnMut([i32; 3]) -> Option<String>) -> bool {
+    cells(origin, r).all(|(p, block)| at(p).as_deref() == Some(block))
+}
+
+/// The whole frame that the `block` at `pos` is part of, if any: its corner and turn.
+pub fn find(pos: [i32; 3], block: &str, at: &mut dyn FnMut([i32; 3]) -> Option<String>) -> Option<([i32; 3], u8)> {
     let frame = frame();
     for r in 0..4 {
-        for middle in MIDDLE {
-            let m = turn(middle, r);
-            let origin = [pos[0] - m[0], pos[1], pos[2] - m[1]];
-            let whole = frame.iter().all(|([x, y, z], block)| {
-                let [tx, tz] = turn([*x, *z], r);
-                at([origin[0] + tx, origin[1] + y, origin[2] + tz]).as_deref() == Some(*block)
-            });
-            if whole {
-                return true;
+        for ([x, y, z], b) in &frame {
+            if *b != block {
+                continue;
+            }
+            let [tx, tz] = turn([*x, *z], r);
+            let origin = [pos[0] - tx, pos[1] - y, pos[2] - tz];
+            if whole(origin, r, at) {
+                return Some((origin, r));
             }
         }
     }
-    false
+    None
 }
 
-/// What is built round one shrine adds to its owner's rate, and stacks across shrines. Nothing
+/// What is built round one altar adds to its owner's rate, and stacks across altars. Nothing
 /// can be built round them yet.
-pub fn bonus(_host: &dyn ServerHost, _level: LevelRef, _pos: [i32; 3]) -> u64 {
+pub fn bonus(_host: &dyn ServerHost, _level: LevelRef, _origin: [i32; 3]) -> u64 {
     0
 }
 
-/// A player's minute of faith from the bonuses of their working shrines: the base once, if any
+/// A player's minute of faith from the bonuses of their working altars: the base once, if any
 /// works, and every bonus on top.
 pub fn per_minute(bonuses: &[u64]) -> u64 {
     if bonuses.is_empty() { 0 } else { BASE_PER_MINUTE + bonuses.iter().sum::<u64>() }
@@ -127,94 +148,97 @@ pub fn grouped(n: u64) -> String {
     out
 }
 
-fn key<K: From<&'static str>>(_: &std::collections::BTreeMap<K, Tag>, k: &'static str) -> K {
-    k.into()
+// ---- The formed altars ----
+
+/// A formed altar: whose it is, and where.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Altar {
+    pub owner: u128,
+    pub dim: String,
+    pub origin: [i32; 3],
+    pub turn: u8,
 }
 
-/// The owner's uuid, kept as its high and low halves (`owner_hi`, `owner_lo`).
-fn owner_in(nbt: &Compound) -> Option<u128> {
-    match (nbt.get(&key(nbt, OWNER_HI)), nbt.get(&key(nbt, OWNER_LO))) {
-        (Some(Tag::Long(hi)), Some(Tag::Long(lo))) => Some((u128::from(*hi as u64) << 64) | u128::from(*lo as u64)),
-        _ => None,
+impl Altar {
+    fn has(&self, pos: [i32; 3], block: &str) -> bool {
+        cells(self.origin, self.turn).any(|(p, b)| p == pos && b == block)
+    }
+
+    /// The square's middle, whose chunk says whether the altar is loaded.
+    fn middle(&self) -> [i32; 3] {
+        [self.origin[0] + 4, self.origin[1], self.origin[2] + 4]
+    }
+
+    /// The square's four corners.
+    fn corners(&self) -> [[i32; 3]; 4] {
+        let [x, y, z] = self.origin;
+        [[x, y, z], [x + 7, y, z], [x, y, z + 7], [x + 7, y, z + 7]]
     }
 }
 
-/// Who owns the shrine at `pos`.
-pub fn owner_at(host: &dyn ServerHost, level: LevelRef, pos: [i32; 3]) -> Option<u128> {
-    host.block_entity(level, pos).and_then(|e| e.data(host)).as_ref().and_then(owner_in)
+/// One line an altar: `owner dim x y z turn`, tab apart.
+pub fn encode(altars: &[Altar]) -> String {
+    altars
+        .iter()
+        .map(|a| format!("{:032x}\t{}\t{}\t{}\t{}\t{}\n", a.owner, a.dim, a.origin[0], a.origin[1], a.origin[2], a.turn))
+        .collect()
 }
 
-fn set_owner(host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3], owner: u128) -> bool {
-    let Some(entity) = host.block_entity(level, pos) else { return false };
-    let mut data = entity.data(host).unwrap_or_default();
-    data.insert(OWNER_HI.into(), Tag::Long((owner >> 64) as u64 as i64));
-    data.insert(OWNER_LO.into(), Tag::Long(owner as u64 as i64));
-    entity.replace_data(host, data).is_ok()
+pub fn decode(text: &str) -> Vec<Altar> {
+    text.lines()
+        .filter_map(|line| {
+            let f: Vec<&str> = line.split('\t').collect();
+            let [owner, dim, x, y, z, turn] = f.as_slice() else { return None };
+            Some(Altar {
+                owner: u128::from_str_radix(owner, 16).ok()?,
+                dim: (*dim).to_owned(),
+                origin: [x.parse().ok()?, y.parse().ok()?, z.parse().ok()?],
+                turn: turn.parse::<u8>().ok()? % 4,
+            })
+        })
+        .collect()
 }
 
-/// Where shrines were seen ticking (the block entity tick is not told its level).
-static SEEN: LazyLock<Mutex<std::collections::HashSet<[i32; 3]>>> = LazyLock::new(Default::default);
+static ALTARS: LazyLock<Mutex<Option<(PathBuf, Vec<Altar>)>>> = LazyLock::new(Default::default);
+
+/// Runs `f` on the open world's altars (loaded when another world's were), and writes them when
+/// `f` says they changed.
+fn with_altars<R>(host: &dyn ServerHost, f: impl FnOnce(&mut Vec<Altar>) -> (R, bool)) -> Option<R> {
+    let path = crate::folder(host)?.join("faith_altars.tsv");
+    let mut guard = ALTARS.lock().ok()?;
+    if guard.as_ref().is_none_or(|(p, _)| *p != path) {
+        *guard = Some((path.clone(), decode(&std::fs::read_to_string(&path).unwrap_or_default())));
+    }
+    let (_, altars) = guard.as_mut()?;
+    let (result, changed) = f(altars);
+    if changed {
+        crate::write(&path, &encode(altars));
+    }
+    Some(result)
+}
+
 /// Seconds each player has gathered toward their next minute.
 static SECONDS: LazyLock<Mutex<HashMap<u128, u32>>> = LazyLock::new(Default::default);
 /// Who is sending ☆E to whom, and how much every 5 ticks.
 static SENDS: LazyLock<Mutex<HashMap<u128, (u128, u64)>>> = LazyLock::new(Default::default);
 
-fn framed_at(host: &dyn ServerHost, level: LevelRef, pos: [i32; 3]) -> bool {
-    framed(pos, &mut |q| if crate::is_loaded_at(host, level, q) { crate::block_at(host, level, q) } else { None })
-}
-
-fn dimensions(host: &dyn ServerHost) -> Vec<String> {
-    let mut dims: Vec<String> =
-        ["minecraft:overworld", "minecraft:the_nether", "minecraft:the_end"].map(String::from).to_vec();
-    for p in host.players().server_players() {
-        if let Some(l) = p.level(host) {
-            let d = l.dimension_id().to_owned();
-            if !dims.contains(&d) {
-                dims.push(d);
-            }
-        }
-    }
-    dims
-}
-
-/// Each second: each player with a shrine loaded counts a second, and at sixty their working
-/// shrines (owned, in a whole frame) gather the minute. Frames are only looked at then.
+/// Each second: each player with an altar loaded counts a second, and at sixty their working
+/// altars (whole and loaded to every corner) gather the minute. Frames are only looked at then;
+/// one found broken is forgotten.
 pub fn tick(host: &mut dyn ServerHost) {
     refresh_viewers(host);
-    let seen: Vec<[i32; 3]> = SEEN.lock().map(|s| s.iter().copied().collect()).unwrap_or_default();
-    if seen.is_empty() {
-        return;
-    }
-    let dims = dimensions(host);
-    // Each owner's loaded shrines.
-    let mut owned: HashMap<u128, Vec<(LevelRef, [i32; 3])>> = HashMap::new();
-    let mut gone = Vec::new();
-    for pos in seen {
-        let mut here = false;
-        for dim in &dims {
-            let Some(level) = host.level(dim) else { continue };
-            if !crate::is_loaded_at(host, level, pos) || crate::block_at(host, level, pos).as_deref() != Some(SHRINE) {
-                continue;
-            }
-            here = true;
-            if let Some(owner) = owner_at(host, level, pos) {
-                owned.entry(owner).or_default().push((level, pos));
-            }
-        }
-        if !here {
-            gone.push(pos);
-        }
-    }
-    // A place with no loaded shrine is forgotten; its shrine is noted again once it ticks.
-    if let Ok(mut s) = SEEN.lock() {
-        for pos in gone {
-            s.remove(&pos);
+    let altars = with_altars(host, |a| (a.clone(), false)).unwrap_or_default();
+    let mut owned: HashMap<u128, Vec<(LevelRef, Altar)>> = HashMap::new();
+    for a in altars {
+        let Some(level) = host.level(&a.dim) else { continue };
+        if crate::is_loaded_at(host, level, a.middle()) {
+            owned.entry(a.owner).or_default().push((level, a));
         }
     }
     if let Ok(mut s) = SECONDS.lock() {
         s.retain(|owner, _| owned.contains_key(owner));
     }
-    for (owner, shrines) in owned {
+    for (owner, list) in owned {
         let minute = SECONDS.lock().is_ok_and(|mut s| {
             let n = s.entry(owner).or_insert(0);
             *n += 1;
@@ -230,10 +254,16 @@ pub fn tick(host: &mut dyn ServerHost) {
         }
         let mut bonuses = Vec::new();
         let mut chime = None;
-        for (level, pos) in shrines {
-            if framed_at(host, level, pos) {
-                bonuses.push(bonus(host, level, pos));
-                chime.get_or_insert((level, pos));
+        let mut broken = Vec::new();
+        for (level, a) in list {
+            if !a.corners().iter().all(|c| crate::is_loaded_at(host, level, *c)) {
+                continue;
+            }
+            if whole(a.origin, a.turn, &mut |q| crate::block_at(host, level, q)) {
+                bonuses.push(bonus(host, level, a.origin));
+                chime.get_or_insert((level, a.middle()));
+            } else {
+                broken.push(a);
             }
         }
         let gain = per_minute(&bonuses);
@@ -241,8 +271,15 @@ pub fn tick(host: &mut dyn ServerHost) {
             energies::add_faith(host, owner, gain);
         }
         if let Some((level, pos)) = chime {
-            let at = pos.map(|v| f64::from(v) + 0.5);
+            let at = [f64::from(pos[0]), f64::from(pos[1]) + 1.0, f64::from(pos[2])];
             level.play_sound(host, "minecraft:block.amethyst_block.chime", at, SoundSource::Blocks, 0.6, 1.4);
+        }
+        if !broken.is_empty() {
+            with_altars(host, |all| {
+                all.retain(|a| !broken.contains(a));
+                ((), true)
+            });
+            tell(host, owner, "A Faith Altar of yours is broken and has stopped: build it whole and form it again with the Hakurei Gohei.".to_owned());
         }
     }
 }
@@ -258,7 +295,7 @@ pub fn send_tick(host: &mut dyn ServerHost) {
                 s.remove(&from);
             }
             if online {
-                tell(host, from, format!("Your faith ran out: sending stopped."));
+                tell(host, from, "Your faith ran out: sending stopped.".to_owned());
             }
         }
     }
@@ -270,111 +307,119 @@ fn tell(host: &mut dyn ServerHost, player: u128, line: String) {
     }
 }
 
+fn action_bar(host: &mut dyn ServerHost, player: u128, line: String) {
+    if let Some(p) = host.player(player) {
+        let _ = p.action_bar(host, Text::literal(line));
+    }
+}
+
 fn name_of(host: &dyn ServerHost, player: u128) -> String {
     host.player(player).and_then(|p| p.name(host)).unwrap_or_else(|| "another player".to_owned())
 }
 
-/// What a click on a shrine says, for `viewer`.
-pub fn status(faith: u64, framed: bool, owner: Option<&str>) -> String {
-    match (owner, framed) {
-        (Some(other), _) => format!("Faith Shrine of {other}"),
-        (None, true) => format!("Faith Shrine: your faith {} {UNIT} · gathering", grouped(faith)),
-        (None, false) => format!("Faith Shrine: your faith {} {UNIT} · its frame isn't whole: see the Kappa Guide", grouped(faith)),
-    }
-}
-
-/// A right-click on a block: a shrine says how it is, and is claimed by the first to click it if
-/// nobody set it down; a shrine in hand is set down as the clicker's (unless sneaking on another
-/// shrine, which places it too).
+/// A right-click on a block. On a formed altar's block: its owner gets the faith menu (with an
+/// empty hand or the Gohei), anyone else its owner's name. On a whole, unformed altar with the
+/// Hakurei Gohei: formed, the clicker's. On a Faith Shrine block: the clicker's faith menu.
 pub fn click_block(host: &mut dyn ServerHost, click: &mod_api::BlockClick<'_>) -> Option<()> {
     let player = host.player(click.player)?;
     let level = player.level(host)?;
     let here = level.block(host, click.pos)?.id(host);
-    let sneaking = player.is_secondary_use_active(host) == Some(true);
-    if here == SHRINE && !(sneaking && click.stack.is_some()) {
-        if crate::fresh_click(click.player) {
-            let owner = match owner_at(host, level, click.pos) {
-                Some(o) => o,
-                None => {
-                    set_owner(host, level, click.pos, click.player);
-                    click.player
-                }
-            };
-            if owner == click.player {
-                if let Some(entity) = host.block_entity(level, click.pos)
-                    && player.open_menu(host, entity).is_ok()
-                {
-                    opened(host, click.player);
-                }
-                let framed = framed_at(host, level, click.pos);
-                if !framed {
-                    let line = status(energies::of(host, click.player).faith, false, None);
-                    let _ = player.action_bar(host, Text::literal(line));
-                }
+    let me = click.player;
+    if here == SHRINE {
+        if click.stack.is_some() && player.is_secondary_use_active(host) == Some(true) {
+            return None;
+        }
+        if crate::fresh_click(me) {
+            open(host, me);
+        }
+        return Some(());
+    }
+    if here != POST && here != TORII {
+        return None;
+    }
+    let gohei = click.stack.is_some_and(|s| s.item().id(host) == GOHEI);
+    if !gohei && click.stack.is_some() {
+        return None;
+    }
+    let dim = level.dimension_id().to_owned();
+    let formed = with_altars(host, |all| (all.iter().find(|a| a.dim == dim && a.has(click.pos, &here)).cloned(), false)).flatten();
+    if let Some(a) = formed {
+        if crate::fresh_click(me) {
+            if a.owner == me {
+                open(host, me);
             } else {
-                let line = status(0, true, Some(&name_of(host, owner)));
-                let _ = player.action_bar(host, Text::literal(line));
+                let line = format!("Faith Altar of {}", name_of(host, a.owner));
+                action_bar(host, me, line);
             }
         }
         return Some(());
     }
-    // A shrine in hand set down: it becomes the clicker's.
-    let stack = click.stack?;
-    if stack.item().id(host) != SHRINE || crate::machines::Kind::of_block(&here).is_some() {
+    if !gohei {
         return None;
     }
-    let face = click.hit.face;
-    let target = [click.pos[0] + face[0], click.pos[1] + face[1], click.pos[2] + face[2]];
-    let air = level.block(host, target)?.id(host);
-    if !matches!(air.as_str(), "minecraft:air" | "minecraft:cave_air" | "minecraft:void_air") {
-        return None;
-    }
-    if !crate::fresh_click(click.player) {
+    if !crate::fresh_click(me) {
         return Some(());
     }
-    let state = host.block_state_id(SHRINE)?;
-    player.place_block(host, level, target, state, true).ok()?;
-    set_owner(host, level, target, click.player);
-    if player.has_infinite_materials(host) != Some(true) {
-        let slot = if click.hand == mod_api::Hand::Off { 40 } else { player.selected_slot(host)? as u32 };
-        let _ = player.set_inventory_slot(host, slot, stack.clone().shrink(1));
+    match find(click.pos, &here, &mut |q| crate::block_at(host, level, q)) {
+        None => action_bar(host, me, "This Faith Altar isn't whole yet: see the Kappa Guide, chapter 12".to_owned()),
+        Some((origin, turn)) => {
+            let altar = Altar { owner: me, dim, origin, turn };
+            let middle = altar.middle();
+            with_altars(host, |all| {
+                all.push(altar);
+                ((), true)
+            });
+            let at = [f64::from(middle[0]), f64::from(middle[1]) + 1.0, f64::from(middle[2])];
+            level.play_sound(host, "minecraft:block.amethyst_block.resonate", at, SoundSource::Blocks, 1.0, 1.0);
+            tell(
+                host,
+                me,
+                format!("Faith Altar formed: it gathers {BASE_PER_MINUTE} {UNIT} a minute into your pool. Right-click it with an empty hand for your faith."),
+            );
+        }
     }
-    level.play_sound(host, "minecraft:block.wood.place", target.map(|v| f64::from(v) + 0.5), SoundSource::Blocks, 1.0, 1.0);
     Some(())
 }
 
 /// The shrine item's tooltip.
 pub fn item_lines() -> Vec<String> {
     vec![
-        format!("§7Your hub of faith. In the middle of its frame it gathers {BASE_PER_MINUTE} {UNIT} a minute"),
-        "§7All your shrines share one pool; more shrines don't gather faster".to_owned(),
+        "§7A shrine of Mountain of Faith. Right-click: your faith, and sending it".to_owned(),
+        "§7Faith gathers at Faith Altars: see the Kappa Guide".to_owned(),
         format!("§8One {UNIT} is worth about {FE_WORTH} FE, but never becomes FE"),
     ]
 }
 
-// ---- The shrine's menu: your faith, and sending it to another player's pool ----
+// ---- The faith menu: a chest menu of the old kind ----
 
-/// The shrine's menu.
-pub const MENU: &str = "kappa_tech:faith_shrine";
-/// The menu's view, server to client.
-pub const VIEW_PAYLOAD: &str = "kappa_tech:faith_view";
-/// Names on one page of the send list.
-pub const ROWS: usize = 4;
+/// The menu's rows, and its slots.
+const MENU_ROWS: u8 = 3;
+const FAITH_SLOT: usize = 0;
+const STATUS_SLOT: usize = 4;
+const HELP_SLOT: usize = 8;
+const BACK_SLOT: usize = 9;
+const HEADS: std::ops::RangeInclusive<usize> = 10..=16;
+const ON_SLOT: usize = 17;
+const DOWN_10_SLOT: usize = 18;
+const DOWN_SLOT: usize = 19;
+const RATE_SLOT: usize = 20;
+const UP_SLOT: usize = 21;
+const UP_10_SLOT: usize = 22;
+const PICKED_SLOT: usize = 24;
+const GO_SLOT: usize = 26;
+/// Heads on one page.
+pub const ROWS: usize = 7;
 
-/// One player looking at a shrine's menu: whom they picked, the rate they set, the page.
+/// One player looking at the faith menu: its window, whom they picked, the rate they set, the page.
 #[derive(Clone, Copy, Debug, Default)]
 struct Viewer {
+    window: i32,
     picked: Option<u128>,
     rate: u64,
     page: usize,
 }
 
 static VIEWERS: LazyLock<Mutex<HashMap<u128, Viewer>>> = LazyLock::new(Default::default);
-
-/// The menu's own slot: one, hidden.
-pub fn container() -> mod_api::ModContainer {
-    mod_api::ModContainer { slots: 1, faces: Default::default(), inputs: vec![], outputs: vec![], menu: Some(MENU.to_owned()) }
-}
 
 /// The players `me` can send to: everyone else online, by name.
 fn others(host: &dyn ServerHost, me: u128) -> Vec<(u128, String)> {
@@ -389,57 +434,17 @@ fn others(host: &dyn ServerHost, me: u128) -> Vec<(u128, String)> {
     out
 }
 
-/// What the client is told, one line each: `faith rate page pages picked_row send_rate
-/// send_name`, then the page's names. Names only: never where anyone is.
+/// What the menu shows, in words: faith, sending, the page's names.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct View {
     pub faith: u64,
     pub rate: u64,
     pub page: usize,
     pub pages: usize,
+    pub picked: Option<String>,
     pub picked_row: Option<usize>,
     pub sending: Option<(u64, String)>,
     pub names: Vec<String>,
-}
-
-impl View {
-    pub fn encode(&self) -> Vec<u8> {
-        let clean = |s: &str| s.replace(['\t', '\n'], " ");
-        let (send_rate, send_name) = self.sending.as_ref().map_or((0, String::new()), |(r, n)| (*r, clean(n)));
-        let mut text = format!(
-            "{}\t{}\t{}\t{}\t{}\t{}\t{}",
-            self.faith,
-            self.rate,
-            self.page,
-            self.pages,
-            self.picked_row.map_or(-1, |r| r as i64),
-            send_rate,
-            send_name
-        );
-        for n in &self.names {
-            text.push('\n');
-            text += &clean(n);
-        }
-        text.into_bytes()
-    }
-
-    pub fn decode(bytes: &[u8]) -> Option<Self> {
-        let text = std::str::from_utf8(bytes).ok()?;
-        let mut lines = text.split('\n');
-        let head: Vec<&str> = lines.next()?.split('\t').collect();
-        let [faith, rate, page, pages, row, send_rate, send_name] = head.as_slice() else { return None };
-        let send_rate: u64 = send_rate.parse().ok()?;
-        let row: i64 = row.parse().ok()?;
-        Some(Self {
-            faith: faith.parse().ok()?,
-            rate: rate.parse().ok()?,
-            page: page.parse().ok()?,
-            pages: pages.parse().ok()?,
-            picked_row: usize::try_from(row).ok(),
-            sending: (send_rate > 0).then(|| (send_rate, (*send_name).to_owned())),
-            names: lines.map(str::to_owned).collect(),
-        })
-    }
 }
 
 fn view_for(host: &dyn ServerHost, me: u128, v: &Viewer) -> View {
@@ -453,89 +458,169 @@ fn view_for(host: &dyn ServerHost, me: u128, v: &Viewer) -> View {
         rate: v.rate,
         page,
         pages,
+        picked: v.picked.and_then(|u| list.iter().find(|(o, _)| *o == u).map(|(_, n)| n.clone())),
         picked_row: shown.iter().position(|(u, _)| Some(*u) == v.picked),
         sending,
         names: shown.iter().map(|(_, n)| n.clone()).collect(),
     }
 }
 
-fn send_view(host: &mut dyn ServerHost, me: u128) {
-    let Some(v) = VIEWERS.lock().ok().and_then(|s| s.get(&me).copied()) else { return };
-    let bytes = view_for(host, me, &v).encode();
-    if let Some(p) = host.player(me) {
-        let _ = p.send_payload(host, &mod_api::PayloadId(VIEW_PAYLOAD.into()), mod_api::PayloadBytes(bytes));
+/// One shown item: `id`, `count` of it, named, with lore.
+fn shown(host: &dyn ServerHost, id: &str, count: u32, name: &str, lore: &[String]) -> Option<ItemStack> {
+    let mut stack = crate::stack_of(host, id)?;
+    if count > 1 {
+        let _ = stack.set_count(count);
     }
+    let lore: Vec<Text> = lore.iter().map(|l| Text::literal(l.clone())).collect();
+    let _ = stack.set_display(host, Some(&Text::literal(name.to_owned())), &lore);
+    Some(stack)
 }
 
-/// `player` opened a shrine's menu.
-fn opened(host: &mut dyn ServerHost, player: u128) {
+/// A player's head, with their skin where the client finds it.
+fn head(host: &dyn ServerHost, name: &str, picked: bool) -> Option<ItemStack> {
+    let lore = if picked { vec!["§aPicked".to_owned()] } else { vec!["§7Click to pick".to_owned()] };
+    let mut stack = shown(host, "minecraft:player_head", 1, &format!("§f{name}"), &lore)?;
+    let mut profile = Compound::new();
+    profile.insert("name".into(), Tag::String(name.into()));
+    let mut patch = Compound::new();
+    patch.insert("minecraft:profile".into(), Tag::Compound(profile));
+    let _ = stack.set_components(patch);
+    Some(stack)
+}
+
+/// The menu's slots, from what it shows.
+fn items(host: &dyn ServerHost, v: &View) -> Vec<Option<ItemStack>> {
+    let mut out: Vec<Option<ItemStack>> = vec![None; usize::from(MENU_ROWS) * 9];
+    out[FAITH_SLOT] = shown(
+        host,
+        "minecraft:nether_star",
+        1,
+        &format!("§eYour faith: {} {UNIT}", grouped(v.faith)),
+        &[
+            format!("§7Your altars gather {BASE_PER_MINUTE} {UNIT} a minute between them"),
+            format!("§8One {UNIT} is worth about {FE_WORTH} FE, but never becomes FE"),
+        ],
+    );
+    out[STATUS_SLOT] = match &v.sending {
+        Some((rate, name)) => shown(host, "minecraft:paper", 1, &format!("§aSending {rate} {UNIT} / 5 ticks to {name}"), &[]),
+        None => shown(host, "minecraft:paper", 1, "§7Not sending", &[]),
+    };
+    out[HELP_SLOT] = shown(
+        host,
+        "minecraft:book",
+        1,
+        "§fSending faith",
+        &[
+            "§7Pick a player's head, set the rate,".to_owned(),
+            "§7then Send. It goes until you Stop,".to_owned(),
+            "§7leave, or run out. Names only.".to_owned(),
+        ],
+    );
+    if v.page > 0 {
+        out[BACK_SLOT] = shown(host, "minecraft:arrow", 1, &format!("§fPage {} of {}", v.page, v.pages), &[]);
+    }
+    if v.page + 1 < v.pages {
+        out[ON_SLOT] = shown(host, "minecraft:arrow", 1, &format!("§fPage {} of {}", v.page + 2, v.pages), &[]);
+    }
+    if v.names.is_empty() {
+        out[*HEADS.start() + 3] = shown(host, "minecraft:gray_stained_glass_pane", 1, "§7No one else is online", &[]);
+    }
+    for (i, name) in v.names.iter().enumerate() {
+        out[HEADS.start() + i] = head(host, name, v.picked_row == Some(i));
+    }
+    out[DOWN_10_SLOT] = shown(host, "minecraft:red_stained_glass_pane", 10, "§c-10", &[]);
+    out[DOWN_SLOT] = shown(host, "minecraft:red_stained_glass_pane", 1, "§c-1", &[]);
+    out[RATE_SLOT] = shown(
+        host,
+        "minecraft:gold_nugget",
+        v.rate.clamp(1, 64) as u32,
+        &format!("§eRate: {} {UNIT} / 5 ticks", v.rate),
+        &[format!("§7{} to {}", SEND_RATE.0, SEND_RATE.1)],
+    );
+    out[UP_SLOT] = shown(host, "minecraft:lime_stained_glass_pane", 1, "§a+1", &[]);
+    out[UP_10_SLOT] = shown(host, "minecraft:lime_stained_glass_pane", 10, "§a+10", &[]);
+    if let Some(name) = &v.picked {
+        out[PICKED_SLOT] = head(host, name, true);
+    }
+    out[GO_SLOT] = if v.sending.is_some() {
+        shown(host, "minecraft:red_wool", 1, "§cStop sending", &[])
+    } else if let Some(name) = &v.picked {
+        shown(host, "minecraft:lime_wool", 1, &format!("§aSend to {name}"), &[format!("§7{} {UNIT} every 5 ticks", v.rate)])
+    } else {
+        shown(host, "minecraft:gray_wool", 1, "§7Pick a player first", &[])
+    };
+    out
+}
+
+/// Opens `player`'s faith menu.
+fn open(host: &mut dyn ServerHost, player: u128) {
+    let rate = SENDS.lock().ok().and_then(|s| s.get(&player).map(|(_, r)| *r)).unwrap_or(SEND_RATE.0);
+    let mut v = Viewer { window: 0, picked: None, rate, page: 0 };
+    let slots = items(host, &view_for(host, player, &v));
+    let Ok(Some(window)) = host.open_menu(player, MENU_ROWS, Text::literal("Faith Altar"), slots, MenuReplace::CloseFirst) else {
+        return;
+    };
+    v.window = window;
     if let Ok(mut s) = VIEWERS.lock() {
-        let rate = SENDS.lock().ok().and_then(|s| s.get(&player).map(|(_, r)| *r)).unwrap_or(SEND_RATE.0);
-        s.insert(player, Viewer { picked: None, rate, page: 0 });
+        s.insert(player, v);
     }
-    send_view(host, player);
 }
 
-/// Each second: the open menus told the faith again; closed ones forgotten.
+/// Shows `player`'s open menu again; forgets it when it isn't open.
+fn refresh(host: &mut dyn ServerHost, player: u128) {
+    let Some(v) = VIEWERS.lock().ok().and_then(|s| s.get(&player).copied()) else { return };
+    let slots = items(host, &view_for(host, player, &v));
+    if host.menu_set_items(player, v.window, slots).is_err()
+        && let Ok(mut s) = VIEWERS.lock()
+    {
+        s.remove(&player);
+    }
+}
+
+/// Each second: the open menus told the faith again.
 fn refresh_viewers(host: &mut dyn ServerHost) {
     let viewers: Vec<u128> = VIEWERS.lock().map(|s| s.keys().copied().collect()).unwrap_or_default();
     for me in viewers {
-        let open = host
-            .player(me)
-            .and_then(|p| p.container_menu(host))
-            .and_then(|m| m.kind(host))
-            .flatten()
-            .as_deref()
-            == Some(MENU);
-        if open {
-            send_view(host, me);
-        } else if let Ok(mut s) = VIEWERS.lock() {
-            s.remove(&me);
-        }
+        refresh(host, me);
     }
 }
 
-// The menu's buttons.
-const RATE_DOWN: i32 = 1;
-const RATE_UP: i32 = 2;
-const RATE_DOWN_10: i32 = 3;
-const RATE_UP_10: i32 = 4;
-const SEND: i32 = 5;
-const STOP: i32 = 6;
-const PAGE_BACK: i32 = 7;
-const PAGE_ON: i32 = 8;
-const PICK: i32 = 100;
-
-/// A button pressed on the menu.
-pub fn button(host: &mut dyn ServerHost, me: u128, id: i32) {
-    let Some(mut v) = VIEWERS.lock().ok().and_then(|s| s.get(&me).copied()) else { return };
+/// A click in a menu: ours when its window is the faith menu's.
+pub fn menu_clicked(host: &mut dyn ServerHost, event: &mod_api::MenuClickedEvent) {
+    let Some(mut v) = VIEWERS.lock().ok().and_then(|s| s.get(&event.uuid).copied()) else { return };
+    if v.window != event.window || event.slot < 0 {
+        return;
+    }
+    let me = event.uuid;
+    let slot = event.slot as usize;
     let (low, high) = SEND_RATE;
-    match id {
-        RATE_DOWN => v.rate = v.rate.saturating_sub(1).max(low),
-        RATE_UP => v.rate = (v.rate + 1).min(high),
-        RATE_DOWN_10 => v.rate = v.rate.saturating_sub(10).max(low),
-        RATE_UP_10 => v.rate = (v.rate + 10).min(high),
-        PAGE_BACK => v.page = v.page.saturating_sub(1),
-        PAGE_ON => v.page += 1,
-        STOP => {
-            if let Ok(mut s) = SENDS.lock() {
-                s.remove(&me);
-            }
-        }
-        SEND => {
-            if let Some(to) = v.picked
+    match slot {
+        DOWN_SLOT => v.rate = v.rate.saturating_sub(1).max(low),
+        UP_SLOT => v.rate = (v.rate + 1).min(high),
+        DOWN_10_SLOT => v.rate = v.rate.saturating_sub(10).max(low),
+        UP_10_SLOT => v.rate = (v.rate + 10).min(high),
+        BACK_SLOT => v.page = v.page.saturating_sub(1),
+        ON_SLOT => v.page += 1,
+        GO_SLOT => {
+            let sending = SENDS.lock().is_ok_and(|s| s.contains_key(&me));
+            if sending {
+                if let Ok(mut s) = SENDS.lock() {
+                    s.remove(&me);
+                }
+            } else if let Some(to) = v.picked
                 && to != me
+                && host.player(to).is_some()
                 && let Some(rate) = send_rate(v.rate as i64)
                 && let Ok(mut s) = SENDS.lock()
             {
                 s.insert(me, (to, rate));
             }
         }
-        n if (PICK..PICK + ROWS as i32).contains(&n) => {
+        n if HEADS.contains(&n) => {
             let list = others(host, me);
             let pages = list.len().div_ceil(ROWS).max(1);
             let page = v.page.min(pages - 1);
-            if let Some((u, _)) = list.get(page * ROWS + (n - PICK) as usize) {
+            if let Some((u, _)) = list.get(page * ROWS + (n - HEADS.start())) {
                 v.picked = Some(*u);
             }
         }
@@ -544,7 +629,16 @@ pub fn button(host: &mut dyn ServerHost, me: u128, id: i32) {
     if let Ok(mut s) = VIEWERS.lock() {
         s.insert(me, v);
     }
-    send_view(host, me);
+    refresh(host, me);
+}
+
+/// A menu closed: forgotten when it was the faith menu.
+pub fn menu_closed(event: &mod_api::MenuClosedEvent) {
+    if let Ok(mut s) = VIEWERS.lock()
+        && s.get(&event.uuid).is_some_and(|v| v.window == event.window)
+    {
+        s.remove(&event.uuid);
+    }
 }
 
 /// What a sending rate becomes: `None` outside 1 to 50.
@@ -552,177 +646,22 @@ pub fn send_rate(typed: i64) -> Option<u64> {
     u64::try_from(typed).ok().filter(|r| (SEND_RATE.0..=SEND_RATE.1).contains(r))
 }
 
-// ---- The menu on the client ----
+// ---- The client: the altar's schematic for Horizonmatica ----
 
-static CLIENT_VIEW: LazyLock<Mutex<View>> = LazyLock::new(Default::default);
+static SCHEMATIC_WRITTEN: AtomicBool = AtomicBool::new(false);
 
-/// The view, from the server.
-pub fn receive_view(bytes: &[u8]) {
-    if let Some(v) = View::decode(bytes)
-        && let Ok(mut c) = CLIENT_VIEW.lock()
-    {
-        *c = v;
+/// Once a game, on joining a world: the altar's schematic put in the player's Horizonmatica
+/// `schematics/` folder, unless the same file is there.
+pub fn client_tick(host: &mut dyn mod_api::ClientHost) {
+    if SCHEMATIC_WRITTEN.load(Ordering::Relaxed) || host.camera().is_none() {
+        return;
     }
-}
-
-const W: f32 = 176.0;
-const H: f32 = 186.0;
-const INVENTORY_Y: f32 = 104.0;
-const LIST: [f32; 4] = [8.0, 42.0, 100.0, 46.0];
-const BACK: [f32; 4] = [110.0, 42.0, 11.0, 11.0];
-const ON: [f32; 4] = [110.0, 77.0, 11.0, 11.0];
-const MINUS: [f32; 4] = [124.0, 54.0, 13.0, 12.0];
-const PLUS: [f32; 4] = [155.0, 54.0, 13.0, 12.0];
-const GO: [f32; 4] = [124.0, 72.0, 44.0, 14.0];
-
-fn over(at: [f32; 2], r: [f32; 4]) -> bool {
-    crate::gui_kit::over(at, r)
-}
-
-pub fn screen() -> mod_api::Screen {
-    mod_api::Screen {
-        width: W,
-        height: H,
-        slots: vec![None],
-        inventory_y: INVENTORY_Y,
-        inventory_x: 8.0,
-        own_labels: true,
-        own_background: true,
-        recipe_book: None,
-        recipe_book_toggle: None,
-    }
-}
-
-fn button_box(gui: &mut crate::gui_kit::Gui<'_>, r: [f32; 4], label: &str, argb: u32) {
-    gui.frame(r[0], r[1], r[2], r[3]);
-    gui.text(label, r[0] + 3.0, r[1] + (r[3] - 8.0) / 2.0, argb);
-}
-
-pub fn draw(host: &dyn mod_api::ClientHost, event: &mut mod_api::ScreenDrawEvent<'_>) {
-    let v = CLIENT_VIEW.lock().map(|v| v.clone()).unwrap_or_default();
-    let mut gui = crate::gui_kit::Gui::new(&mut *event.draw, event.origin);
-    gui.panel(W, H);
-    gui.title("Faith Shrine", W);
-    gui.label("Inventory", 8.0, INVENTORY_Y - 12.0);
-    gui.inventory_slots(8.0, INVENTORY_Y);
-    gui.inner_screen(8.0, 16.0, 160.0, 24.0);
-    gui.screen_text(&format!("Your faith: {} {UNIT}", grouped(v.faith)), 12.0, 19.0);
-    let line = match &v.sending {
-        Some((rate, name)) => format!("Sending {rate} {UNIT} / 5 ticks to {name}"),
-        None => "Not sending".to_owned(),
-    };
-    gui.screen_text(&line, 12.0, 30.0);
-    // The players to send to, by name.
-    gui.inner_screen(LIST[0], LIST[1], LIST[2], LIST[3]);
-    if v.names.is_empty() {
-        gui.screen_text("No one else online", LIST[0] + 4.0, LIST[1] + 4.0);
-    }
-    for (i, name) in v.names.iter().enumerate() {
-        let picked = v.picked_row == Some(i);
-        let shown = if picked { format!("> {name}") } else { name.clone() };
-        gui.text(&shown, LIST[0] + 4.0, LIST[1] + 3.0 + 11.0 * i as f32, if picked { 0xFFFF_E060 } else { 0xFFE0_E0E0 });
-    }
-    if v.pages > 1 {
-        button_box(&mut gui, BACK, "<", 0xFFFF_FFFF);
-        button_box(&mut gui, ON, ">", 0xFFFF_FFFF);
-        gui.text(&format!("{}/{}", v.page + 1, v.pages), 109.0, 61.0, 0xFF40_4040);
-    }
-    // The rate, 1 to 50 every 5 ticks, and Send or Stop.
-    gui.label(&format!("{UNIT} / 5 ticks"), 124.0, 43.0);
-    button_box(&mut gui, MINUS, "-", 0xFFFF_FFFF);
-    button_box(&mut gui, PLUS, "+", 0xFFFF_FFFF);
-    gui.text(&v.rate.to_string(), 140.0, 56.0, 0xFF40_4040);
-    let (label, colour) = if v.sending.is_some() { ("Stop", 0xFFFF_8080) } else { ("Send", 0xFF80_FF80) };
-    button_box(&mut gui, GO, label, colour);
-    if let Some(item) = mod_api::Identifier::parse(SHRINE).ok().and_then(|id| host.item_key(&id)) {
-        gui.item(item, 152.0, 4.0);
-    }
-}
-
-/// A press on the menu: the button it is on.
-pub fn click(at: [f32; 2], right: bool) -> Option<i32> {
-    let v = CLIENT_VIEW.lock().map(|v| v.clone()).unwrap_or_default();
-    if over(at, MINUS) {
-        return Some(if right { RATE_DOWN_10 } else { RATE_DOWN });
-    }
-    if over(at, PLUS) {
-        return Some(if right { RATE_UP_10 } else { RATE_UP });
-    }
-    if over(at, GO) {
-        return Some(if v.sending.is_some() { STOP } else { SEND });
-    }
-    if v.pages > 1 && over(at, BACK) {
-        return Some(PAGE_BACK);
-    }
-    if v.pages > 1 && over(at, ON) {
-        return Some(PAGE_ON);
-    }
-    if over(at, LIST) {
-        let row = ((at[1] - LIST[1] - 2.0) / 11.0).floor();
-        if row >= 0.0 && (row as usize) < v.names.len() {
-            return Some(PICK + row as i32);
-        }
-    }
-    None
-}
-
-pub fn tooltip(at: [f32; 2], lines: &mut Vec<String>) {
-    if over(at, MINUS) || over(at, PLUS) {
-        lines.push("§7Right-click: by 10".to_owned());
-    } else if over(at, GO) {
-        lines.push("§7Sends from your faith to the picked player's, until you stop it, leave, or run out".to_owned());
-    }
-}
-
-pub struct ShrinePart;
-
-#[mod_api::horizon_part]
-impl BlockPart for ShrinePart {}
-
-#[mod_api::horizon_part]
-impl BlockEntityPart for ShrinePart {
-    fn block_entity_ticks(&self, _: &dyn Host, event: &mut BlockEntityTicksEvent<'_>) {
-        if event.block == SHRINE {
-            event.ticks = true;
-        }
-    }
-
-    /// Only to learn where the shrines are, once a second each (spread over the second by
-    /// place); the gathering is [`tick`]'s.
-    fn block_entity_tick(&self, _: &mut dyn ServerHost, event: &mut BlockEntityTickEvent<'_>) {
-        *event.reply = mod_api::BlockEntityTickReply::Unchanged;
-        let [x, y, z] = event.pos;
-        let spread = (x ^ y.wrapping_mul(31) ^ z.wrapping_mul(17)).unsigned_abs() as u64;
-        if (crate::ticks() + spread) % 20 != 0 {
-            return;
-        }
-        if let Ok(mut s) = SEEN.lock() {
-            s.insert(event.pos);
-        }
-    }
-
-    fn screen(&self, _: &dyn Host, event: &mut mod_api::ScreenEvent<'_>) -> Option<mod_api::Screen> {
-        (event.block == SHRINE).then(screen)
-    }
-
-    fn screen_draw(&self, host: &dyn mod_api::ClientHost, event: &mut mod_api::ScreenDrawEvent<'_>) {
-        if event.block == SHRINE {
-            draw(host, event);
-        }
-    }
-
-    fn screen_click(&self, _: &dyn mod_api::ClientHost, event: &mut mod_api::ScreenClickEvent<'_>) -> Option<i32> {
-        if event.block == SHRINE { click(event.at, event.right) } else { None }
-    }
-
-    fn screen_tooltip(&self, _: &dyn mod_api::ClientHost, event: &mut mod_api::ScreenTooltipEvent<'_>) {
-        if event.block == SHRINE {
-            tooltip(event.at, &mut event.lines);
-        }
-    }
-
-    fn menu_button(&self, host: &mut dyn ServerHost, event: &mut mod_api::MenuButtonEvent<'_>) {
-        button(host, event.context.player, event.context.id);
+    SCHEMATIC_WRITTEN.store(true, Ordering::Relaxed);
+    let dir = host.instance_dir().join("schematics");
+    let path = dir.join(SCHEMATIC);
+    if std::fs::read(&path).ok().as_deref() != Some(SCHEMATIC_BYTES) {
+        let _ = std::fs::create_dir_all(&dir);
+        let _ = std::fs::write(&path, SCHEMATIC_BYTES);
     }
 }
 
@@ -731,13 +670,7 @@ mod tests {
     use super::*;
 
     fn built(origin: [i32; 3], r: u8) -> HashMap<[i32; 3], String> {
-        frame()
-            .into_iter()
-            .map(|([x, y, z], b)| {
-                let [tx, tz] = turn([x, z], r);
-                ([origin[0] + tx, origin[1] + y, origin[2] + tz], b.to_owned())
-            })
-            .collect()
+        cells(origin, r).map(|(p, b)| (p, b.to_owned())).collect()
     }
 
     #[test]
@@ -748,15 +681,13 @@ mod tests {
     }
 
     #[test]
-    fn a_whole_frame_any_way_round_holds_a_shrine_in_its_middle() {
+    fn any_block_of_a_whole_altar_any_way_round_finds_it() {
         for r in 0..4 {
-            let world = built([10, 64, -20], r);
-            for m in MIDDLE {
-                let pos = [10 + m[0], 64, -20 + m[1]];
-                assert!(framed(pos, &mut |q| world.get(&q).cloned()), "turn {r} middle {m:?}");
+            let origin = [10, 64, -20];
+            let world = built(origin, r);
+            for (pos, block) in world.clone() {
+                assert_eq!(find(pos, &block, &mut |q| world.get(&q).cloned()), Some((origin, r)), "turn {r} at {pos:?}");
             }
-            assert!(!framed([10, 64, -20], &mut |q| world.get(&q).cloned()));
-            assert!(!framed([13, 65, -17], &mut |q| world.get(&q).cloned()));
         }
     }
 
@@ -764,11 +695,24 @@ mod tests {
     fn one_block_missing_breaks_it() {
         let mut world = built([0, 0, 0], 0);
         world.remove(&[1, 5, 7]);
-        assert!(!framed([3, 0, 3], &mut |q| world.get(&q).cloned()));
+        assert!(!whole([0, 0, 0], 0, &mut |q| world.get(&q).cloned()));
+        assert_eq!(find([0, 0, 2], POST, &mut |q| world.get(&q).cloned()), None);
     }
 
     #[test]
-    fn more_shrines_dont_stack_but_their_bonuses_do() {
+    fn altars_are_kept_as_written() {
+        let a = vec![
+            Altar { owner: u128::MAX - 5, dim: "minecraft:overworld".into(), origin: [-3, 70, 12], turn: 3 },
+            Altar { owner: 7, dim: "minecraft:the_nether".into(), origin: [0, -4, 0], turn: 0 },
+        ];
+        assert_eq!(decode(&encode(&a)), a);
+        let (p, b) = cells(a[0].origin, 3).next().unwrap();
+        assert!(a[0].has(p, b));
+        assert!(!a[0].has(p, if b == POST { TORII } else { POST }));
+    }
+
+    #[test]
+    fn more_altars_dont_stack_but_their_bonuses_do() {
         assert_eq!(per_minute(&[]), 0);
         assert_eq!(per_minute(&[0]), 1);
         assert_eq!(per_minute(&[0, 0, 0]), 1);
@@ -788,23 +732,12 @@ mod tests {
     fn faith_reads_well() {
         assert_eq!(grouped(0), "0");
         assert_eq!(grouped(1234567), "1,234,567");
-        assert_eq!(status(12, true, None), "Faith Shrine: your faith 12 ☆E · gathering");
-        assert_eq!(status(12, true, Some("Reimu")), "Faith Shrine of Reimu");
     }
 
     #[test]
-    fn the_menu_view_crosses_unchanged_and_names_only() {
-        let v = View {
-            faith: 1234,
-            rate: 50,
-            page: 1,
-            pages: 3,
-            picked_row: Some(2),
-            sending: Some((7, "Sanae".to_owned())),
-            names: vec!["Reimu".into(), "Marisa".into(), "Sanae".into()],
-        };
-        assert_eq!(View::decode(&v.encode()), Some(v));
-        let none = View { pages: 1, ..View::default() };
-        assert_eq!(View::decode(&none.encode()), Some(none));
+    fn the_schematic_is_the_frame() {
+        // gzip, and a size of 8 by 6 by 8.
+        assert_eq!(&SCHEMATIC_BYTES[..2], &[0x1f, 0x8b]);
+        assert_eq!(frame().len(), 38);
     }
 }
