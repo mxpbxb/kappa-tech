@@ -449,6 +449,7 @@ ITEMS = [
     ("fairy_milk", "Fairy Milk", 64, "common"),
     ("bloom_nectar", "Bloom Nectar", 64, "rare"),
     ("kappa_wrench", "Kappa Wrench", 1, "common"),
+    ("building_gadget", "Building Gadget", 1, "uncommon"),
     ("basic_pipe_upgrade", "Basic Pipe Upgrade", 16, "common"),
     ("improved_pipe_upgrade", "Improved Pipe Upgrade", 16, "uncommon"),
     ("advanced_pipe_upgrade", "Advanced Pipe Upgrade", 16, "rare"),
@@ -602,7 +603,7 @@ _bytes = altar_nbt()
 
 # The Kappa Guide: a written book that teaches the mod, crafted from a book and a Kappa Alloy.
 GUIDE = [
-    "§lKappa Guide§r\nNitori's notes.\n1 Alloys\n2 Fairy power\n3 Boiler\n4 Turbine\n5 Sun and wind\n6 Cells\n7 Pipes\n8 Wrench\n9 Storage\n10 Dolls\n11 Energies\n12 Faith",
+    "§lKappa Guide§r\nNitori's notes.\n1 Alloys\n2 Fairy power\n3 Boiler\n4 Turbine\n5 Sun and wind\n6 Cells\n7 Pipes, 8 Wrench\n9 Storage\n10 Dolls\n11 Energies\n12 Faith\n13 Gadget",
     "§l1 Alloys§r\n\nKappa Alloy: an iron ingot and a gold ingot, shapeless.\n\nUpgraded Kappa Alloy: Kappa Alloy and diamonds in a powered Metallurgic Infuser.",
     "§l1 Alloys§r\n\nGiga Kappa Alloy: four Upgraded Kappa Alloy, four gold blocks and a netherite ingot.\n\nThe better machines and cells need the better alloys.",
     "§l2 Fairy power§r\n\nCraft Fairy Jars and use one on a fairy to catch it: up to 8 of one kind.\n\nA Kappa Extractor makes jars into Fairy Milk and Gensokyo Blooms into Bloom Nectar.",
@@ -634,6 +635,9 @@ GUIDE = [
     "§l12 One pool§r\n\nWhat you build round your altars later will add to the rate, and that adds up.\n\nA broken altar stops: form it again.",
     "§l12 Sending§r\nRight-click your altar with an empty hand: your faith, and the players online.\n\nPick a head, set 1 to 50 ☆E every 5 ticks, and Send.",
     "§l12 Sending§r\n\nIt goes from your pool to theirs until you Stop, leave, or run out.\n\nNobody is shown where anyone is: only names.",
+    "§l13 Gadget§r\nThe Building Gadget, from Building Gadgets.\n\nSneak + right-click a block to pick it. Right-click to build it, up to 32 blocks away.",
+    "§l13 Gadget§r\nEach block takes one from your inventory and 50 FE. It holds 500,000 FE: charge it in any charger slot.",
+    "§l13 Keys§r\nG: its menu, the 8 modes and settings\nR: range, 1 to 15\nU: undo (last 10)\nH: anchor what is shown, to build it later\n\nA blue ghost shows what it builds.",
     "§lTips§r\n\nRight-click a machine with an empty hand for its screen. Hover the bars for numbers.\n\nAny tool mines Kappa blocks; a pickaxe is faster.\n\nGood luck, engineer!",
 ]
 def page_text(page):
@@ -689,6 +693,11 @@ shaped("kappa_energy_pipe", ["IRI"], {"I": I, "R": R}, 8)
 shaped("kappa_item_pipe", ["IAI"], {"I": I, "A": f"{NS}:upgraded_kappa_alloy"}, 16)
 shaped("kappa_gas_pipe", ["IBI"], {"I": I, "B": "minecraft:bucket"}, 8)
 shaped("kappa_wrench", ["I I", " G ", " I "], {"I": I, "G": "minecraft:green_dye"})
+# The Building Gadget, crafted as in Building Gadgets 2.
+shaped("building_gadget", ["IRI", "DRD", "ILI"], {"I": I, "R": R, "D": "minecraft:diamond", "L": "minecraft:lapis_lazuli"})
+for _id, _name in (("gadget_menu", "Building Gadget menu"), ("gadget_range", "Building Gadget range"),
+                   ("gadget_undo", "Building Gadget undo"), ("gadget_anchor", "Building Gadget anchor")):
+    lang[f"key.{NS}.{_id}"] = _name
 # Pipe upgrades, as Pipez's are crafted, each from the one before; Kappa Alloy in the first and
 # Upgraded Kappa Alloy in the third. The Infinity Upgrade is creative only, as in Pipez.
 A, UA = f"{NS}:kappa_alloy", f"{NS}:upgraded_kappa_alloy"

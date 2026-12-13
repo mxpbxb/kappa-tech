@@ -26,6 +26,10 @@
   https://github.com/TartaricAcid/TouhouLittleMaid; `art/littlemaid/`), and its frame is Little Maid's
   altar layout. Its textures are Touhou Items' own block textures (Onbashira, Holy Stone, Enchanted
   Rope, Enchanted Paper, Compact Stone), unchanged (`art/touhou-items/`), used with their creators' permission.
+- The Building Gadget is Building Gadgets 2's (Direwolf20 and the Building Gadgets contributors, MIT,
+  https://github.com/Direwolf20-MC/BuildingGadgets2): its modes, keys, energy and recipe as upstream's,
+  and its texture recoloured to Kappa teal with a Nitori-blue screen (`art/buildinggadgets2/`, with
+  upstream's LICENSE and `recolour.py`).
 
 ## Screens
 

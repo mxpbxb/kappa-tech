@@ -34,6 +34,7 @@ mod screens;
 mod energies;
 mod altar_schematic;
 mod shrine;
+mod gadget;
 
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
@@ -98,11 +99,13 @@ pub fn tooltip_for(item: &str) -> Option<&'static str> {
         "kappa_tech:gold_to_diamond_chest_upgrade" => "Use it on a Gold Chest: it becomes a Diamond Chest, its items kept",
         "kappa_tech:diamond_to_obsidian_chest_upgrade" => "Use it on a Diamond Chest: it becomes an Obsidian Chest, its items kept",
         "kappa_tech:netherite_chest_upgrade" => "Use it on an Obsidian Chest: it becomes a Netherite Chest, its items kept",
+        gadget::GADGET => "Builds the block you pick in many shapes at once, as far as 32 blocks away",
         _ => return None,
     })
 }
 
 const TOOLTIP_ITEMS: &[&str] = &[
+    gadget::GADGET,
     shrine::SHRINE,
     FAIRY_JAR,
     JAR_OF_FAIRY,
@@ -639,6 +642,12 @@ impl ItemPart for Tooltips {
             }
             return;
         }
+        if id == gadget::GADGET {
+            for line in gadget::item_lines(event.stack) {
+                event.lines.push((Text::literal(line), u32::MAX));
+            }
+            return;
+        }
         if id == shrine::SHRINE {
             for line in shrine::item_lines() {
                 event.lines.push((Text::literal(line), u32::MAX));
@@ -657,12 +666,37 @@ impl ItemPart for Tooltips {
     }
 }
 
+/// The Building Gadget's right-click and its energy bar.
+struct GadgetPart;
+
+impl ItemPart for GadgetPart {
+    fn item_subscribed(&self) -> &'static [Option<mod_api::HookId>] {
+        &[Some(mod_api::HookId::UseItem), Some(mod_api::HookId::ItemBar)]
+    }
+    fn use_item(&self, host: HostSide<'_>, event: &mut mod_api::UseItemEvent<'_>) -> Option<InteractionResult> {
+        match host {
+            HostSide::Server(host) => {
+                gadget::use_gadget(host, event.player);
+                Some(InteractionResult::SuccessServer)
+            }
+            _ => Some(InteractionResult::Success),
+        }
+    }
+    fn item_bar(&self, _: &dyn ClientHost, event: &mut mod_api::ItemBarEvent<'_>) {
+        *event.bar = gadget::bar(event.stack);
+    }
+}
+
 /// The Kappa Terminal's payloads: its items to the client, its clicks to the server.
 struct TerminalPacket(&'static str);
 
 impl mod_api::IPayloadHandler for TerminalPacket {
     fn handle(&self, bytes: mod_api::PayloadBytes, context: &mut dyn mod_api::IPayloadContext) -> Result<(), mod_api::PayloadHandleError> {
-        if self.0 == terminal::ACT_PAYLOAD {
+        if self.0 == gadget::KEY_PAYLOAD {
+            if let Ok(player) = context.player() {
+                gadget::receive_key(player.uuid(), &bytes.0);
+            }
+        } else if self.0 == terminal::ACT_PAYLOAD {
             if let Ok(player) = context.player() {
                 terminal::receive_act(player.uuid(), &bytes.0);
             }
@@ -683,6 +717,17 @@ impl mod_api::Hooks for Mod {
         for id in TOOLTIP_ITEMS {
             let key = r.item_key(id);
             r.item_part(key, Tooltips);
+        }
+        // The Building Gadget: its use and bar, its FE for chargers, and its keys.
+        let gadget_key = r.item_key(gadget::GADGET);
+        r.item_part(gadget_key, GadgetPart);
+        r.item_capability(&mod_api::ITEM_ENERGY, gadget::GADGET, |_, place| {
+            gadget::GadgetEnergy::new(place.clone()).map(|h| Box::new(h) as Box<dyn mod_api::EnergyHandler>)
+        });
+        for (id, key, label) in gadget::KEYS {
+            r.register_key_mapping(
+                mod_api::KeyRegistration::new(id, key).label(label).context(mod_api::KeyConflictContext::InGame),
+            );
         }
         let jar = r.block_entity_type("fairy_jar_block").blocks(&[jars::JAR_BLOCK]).build();
         let _ = r.block_entity_part(&jar, jars::JarPart);
@@ -756,6 +801,10 @@ impl mod_api::Hooks for Mod {
             Some(std::sync::Arc::new(TerminalPacket(energies::PAYLOAD))),
         );
         payloads.optional().play_to_server(
+            mod_api::PayloadId(gadget::KEY_PAYLOAD.into()),
+            std::sync::Arc::new(TerminalPacket(gadget::KEY_PAYLOAD)),
+        );
+        payloads.optional().play_to_server(
             mod_api::PayloadId(terminal::ACT_PAYLOAD.into()),
             std::sync::Arc::new(TerminalPacket(terminal::ACT_PAYLOAD)),
         );
@@ -763,6 +812,11 @@ impl mod_api::Hooks for Mod {
 
     fn right_click_block(&self, host: HostSide<'_>, event: &mut RightClickBlockEvent<'_>) -> Flow {
         let HostSide::Server(host) = host else { return Flow::Continue };
+        if event.click.stack.is_some_and(|s| s.item().id(host) == gadget::GADGET) {
+            gadget::use_gadget(host, event.click.player);
+            *event.cancellation_result = InteractionResult::SuccessServer;
+            return Flow::Cancel;
+        }
         let handled = pipes::wrench_click(host, event.click).is_some()
             || pipes::upgrade_click(host, event.click).is_some()
             || cell::click_block(host, event.click).is_some()
@@ -848,15 +902,23 @@ impl mod_api::Hooks for Mod {
     fn client_tick_post(&self, host: &mut dyn ClientHost, _: &mut mod_api::ClientTickPostEvent) {
         terminal::client_tick(host);
         shrine::client_tick(host);
+        gadget::client_tick(host);
+    }
+
+    /// The Building Gadget's ghost of what it will build.
+    fn submit_custom_geometry(&self, host: &dyn ClientHost, event: &mut mod_api::SubmitCustomGeometryEvent<'_>) {
+        gadget::draw(host, &mut *event.draw);
     }
 
     /// The faith menu's clicks.
     fn menu_clicked(&self, host: &mut dyn ServerHost, event: &mut mod_api::MenuClickedEvent) {
         shrine::menu_clicked(host, event);
+        gadget::menu_clicked(host, event);
     }
 
     fn menu_closed(&self, _: &mut dyn ServerHost, event: &mut mod_api::MenuClosedEvent) {
         shrine::menu_closed(event);
+        gadget::menu_closed(event);
     }
 
     /// Experience Energy's levels after the experience level over the hotbar.
@@ -877,6 +939,7 @@ impl mod_api::Hooks for Mod {
         }
         let tick = TICKS.fetch_add(1, Ordering::Relaxed);
         pipes::energy_tick(host);
+        gadget::tick(host);
         terminal::tick(host, tick);
         pipes::item_tick(host, tick);
         if tick % 5 == 0 {
