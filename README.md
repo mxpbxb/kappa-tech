@@ -22,6 +22,7 @@ A Touhou power and storage mod for [Horizon](https://playhorizon.dev): Kappa mac
 - **Screens.** Every machine opens a Mekanism-style screen with an empty hand: its power, steam, heat and work, with a slot (what it works on, or an item to charge). They're drawn with [Horizon GUI Kit](https://github.com/mxpbxb/horizon-gui-kit).
 
 - **Experience Energy and Point Energy**, kept with each player. Nothing makes them yet. Experience Energy is FE made into flat levels, 50,000 FE each with no climb, shown as a blue `+22` after your experience level. Neither does anything yet.
+- **Faith Shrine and Faith Energy (☆E).** The shrine is your hub of faith, in the style of Mountain of Faith: Touhou Little Maid's shrine model in Touhou Items' Onbashira, Holy Stone and shimenawa textures. Set it in the middle of its frame, Little Maid's altar layout built of Touhou Items blocks: six Holy Stone posts and an Onbashira torii. All of a player's shrines share one pool of ☆E, with no limit, and together they gather 1 ☆E a minute (one ☆E is worth about 400 FE). A second shrine adds nothing; it only gathers instead when the first isn't loaded. What you build around shrines later will add to the rate, and those additions stack. Right-click your shrine for its menu: your faith, and the players online by name only. Pick one and send them 1 to 50 ☆E every 5 ticks. ☆E never becomes FE. It is meant to carry and manage the other energies. Crafting the shrine needs [Touhou Items](https://playhorizon.dev/mods/thkaguyamod).
 
 ## Building
 
@@ -29,6 +30,6 @@ A Touhou power and storage mod for [Horizon](https://playhorizon.dev): Kappa mac
 
 ## Licence and credits
 
-The code is MIT (`LICENSE`). The Iron Chests textures in `art/ironchest/` are GPL-3.0 (`LICENSE-GPL-3.0`). See `CREDITS.md` for the other art: Pipez's pipes, wrench and upgrades (henkelmax, used with permission), Botania's Daybloom and mana bottle (Vazkii, Botania License), Mekanism's Chargepad and Mekanism Generators' Solar and Wind Generators (MIT), and the Touhou Items star and Touhou Mobs fairies, used with their creators' permission.
+The code is MIT (`LICENSE`). The Iron Chests textures in `art/ironchest/` are GPL-3.0 (`LICENSE-GPL-3.0`). See `CREDITS.md` for the other art: Pipez's pipes, wrench and upgrades (henkelmax, used with permission), Botania's Daybloom and mana bottle (Vazkii, Botania License), Mekanism's Chargepad and Mekanism Generators' Solar and Wind Generators (MIT), the Touhou Items star, block textures and Touhou Mobs fairies, used with their creators' permission, and Touhou Little Maid's shrine model (CC BY-NC-SA 4.0).
 
 Touhou Project is by ZUN; this is a non-commercial fan work.

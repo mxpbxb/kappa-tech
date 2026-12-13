@@ -22,6 +22,10 @@
   the solar generator's model (by CyanideX), the wind generator's model parts as its
   `ModelWindGenerator` builds them, and both textures, recoloured to Kappa colours by
   `art/generators.py`; the originals are in `art/mekanism/`.
+- The Faith Shrine is Touhou Little Maid's shrine model (TartaricAcid and others, CC BY-NC-SA 4.0,
+  https://github.com/TartaricAcid/TouhouLittleMaid; `art/littlemaid/`), and its frame is Little Maid's
+  altar layout. Its textures are Touhou Items' own block textures (Onbashira, Holy Stone, Enchanted
+  Rope, Enchanted Paper, Compact Stone), unchanged (`art/touhou-items/`), used with their creators' permission.
 
 ## Screens
 

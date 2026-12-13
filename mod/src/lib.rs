@@ -32,6 +32,7 @@ mod wind;
 mod gui_kit;
 mod screens;
 mod energies;
+mod shrine;
 
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
@@ -90,6 +91,7 @@ pub fn tooltip_for(item: &str) -> Option<&'static str> {
         "kappa_tech:diamond_chest" => "108 slots. Upgrade it in place with a Diamond to Obsidian Chest Upgrade",
         "kappa_tech:obsidian_chest" => "108 slots, and stands up to explosions. Upgrade it in place with an Obsidian to Netherite Chest Upgrade",
         "kappa_tech:netherite_chest" => "108 slots, and stands up to explosions",
+        shrine::SHRINE => "The hub of faith. Set it in the middle of its frame of Holy Stone and Onbashira: +1 ☆E a minute",
         "kappa_tech:wood_to_iron_chest_upgrade" => "Use it on a wooden chest: it becomes an Iron Chest, its items kept",
         "kappa_tech:iron_to_gold_chest_upgrade" => "Use it on an Iron Chest: it becomes a Gold Chest, its items kept",
         "kappa_tech:gold_to_diamond_chest_upgrade" => "Use it on a Gold Chest: it becomes a Diamond Chest, its items kept",
@@ -100,6 +102,7 @@ pub fn tooltip_for(item: &str) -> Option<&'static str> {
 }
 
 const TOOLTIP_ITEMS: &[&str] = &[
+    shrine::SHRINE,
     FAIRY_JAR,
     JAR_OF_FAIRY,
     BLOOM,
@@ -149,6 +152,11 @@ static STORE: LazyLock<Mutex<Option<(PathBuf, Store, bool)>>> = LazyLock::new(De
 static CHARGERS: LazyLock<Mutex<String>> = LazyLock::new(Default::default);
 /// Server ticks counted since the game started.
 static TICKS: AtomicU64 = AtomicU64::new(0);
+
+/// Server ticks counted since the game started.
+pub(crate) fn ticks() -> u64 {
+    TICKS.load(Ordering::Relaxed)
+}
 
 fn folder(host: &dyn ServerHost) -> Option<PathBuf> {
     Some(host.world_dir()?.join(NS))
@@ -630,6 +638,12 @@ impl ItemPart for Tooltips {
             }
             return;
         }
+        if id == shrine::SHRINE {
+            for line in shrine::item_lines() {
+                event.lines.push((Text::literal(line), u32::MAX));
+            }
+            return;
+        }
         if let Some((tier, energy)) = cell::stack_energy(host, event.stack) {
             for line in cell::item_lines(tier, energy) {
                 event.lines.push((Text::literal(line), u32::MAX));
@@ -650,6 +664,10 @@ impl mod_api::IPayloadHandler for TerminalPacket {
         if self.0 == terminal::ACT_PAYLOAD {
             if let Ok(player) = context.player() {
                 terminal::receive_act(player.uuid(), &bytes.0);
+            }
+        } else if self.0 == shrine::VIEW_PAYLOAD {
+            if context.client_host().is_ok() {
+                shrine::receive_view(&bytes.0);
             }
         } else if self.0 == energies::PAYLOAD {
             if context.client_host().is_ok() {
@@ -726,6 +744,11 @@ impl mod_api::Hooks for Mod {
         }
         // The Kappa Terminal: a crafting grid of the game's own, and the network's items drawn over
         // its screen, sent both ways by payload.
+        // The Faith Shrine: its ☆E kept in its block entity.
+        let shrine_type = r.block_entity_type("faith_shrine").blocks(&[shrine::SHRINE]).build();
+        let _ = r.block_entity_part(&shrine_type, shrine::ShrinePart);
+        let shrine_block = r.block_key(shrine::SHRINE);
+        r.block_container(&shrine_block, shrine::container());
         let terminal_type = r.block_entity_type("kappa_terminal").blocks(&[terminal::TERMINAL]).build();
         let _ = r.block_entity_part(&terminal_type, terminal::TerminalPart);
         let terminal_block = r.block_key(terminal::TERMINAL);
@@ -739,6 +762,10 @@ impl mod_api::Hooks for Mod {
         payloads.optional().play_to_client(
             mod_api::PayloadId(energies::PAYLOAD.into()),
             Some(std::sync::Arc::new(TerminalPacket(energies::PAYLOAD))),
+        );
+        payloads.optional().play_to_client(
+            mod_api::PayloadId(shrine::VIEW_PAYLOAD.into()),
+            Some(std::sync::Arc::new(TerminalPacket(shrine::VIEW_PAYLOAD))),
         );
         payloads.optional().play_to_server(
             mod_api::PayloadId(terminal::ACT_PAYLOAD.into()),
@@ -754,6 +781,7 @@ impl mod_api::Hooks for Mod {
             || infuser::click_block(host, event.click).is_some()
             || chests::click_block(host, event.click).is_some()
             || terminal::click_block(host, event.click).is_some()
+            || shrine::click_block(host, event.click).is_some()
             || jars::click_block(host, event.click).is_some();
         if handled {
             *event.cancellation_result = InteractionResult::SuccessServer;
@@ -840,6 +868,11 @@ impl mod_api::Hooks for Mod {
         }
     }
 
+    /// The energies' pools written before the server goes.
+    fn server_stopping(&self, _: &mut dyn ServerHost, _: &mut mod_api::ServerStoppingEvent) {
+        energies::save(true);
+    }
+
     fn server_tick(&self, host: &mut dyn ServerHost, event: &mut ServerTickEvent<'_>) {
         if !matches!(event.phase, ServerTickPhase::ServerTickEnd { world_running: true }) {
             return;
@@ -848,9 +881,13 @@ impl mod_api::Hooks for Mod {
         pipes::energy_tick(host);
         terminal::tick(host, tick);
         pipes::item_tick(host, tick);
+        if tick % 5 == 0 {
+            shrine::send_tick(host);
+        }
         if tick % 20 == 0 {
             pipes::cut_arms(host);
             energies::tick(host);
+            shrine::tick(host);
             second(host);
         }
     }

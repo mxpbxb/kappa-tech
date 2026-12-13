@@ -100,6 +100,87 @@ write(od / "loot_table" / "blocks" / "doll_charger.json", {"type": "minecraft:bl
 lang[f"block.{NS}.doll_charger"] = "Doll Charger"
 lang[f"item.{NS}.doll_charger"] = "Doll Charger"
 
+# ---- The Faith Shrine: Touhou Little Maid's shrine model (CC BY-NC-SA 4.0, art/littlemaid/)
+# in Touhou Items' own block textures, unchanged (art/touhou-items/): Mountain of Faith's onbashira,
+# shimenawa and holy stones. Its faith is its owner's pool, not the block's, so it drops as any
+# block. Its menu (shrine.rs) shows the pool and sends it to other players. ----
+TI_TEX = ["onbashira_pillar_side", "onbashira_pillar_end", "holy_stone_all", "rope_block_side", "rope_block_end",
+          "paper_block_all", "compact_stone_all"]
+(oa / "textures" / "block" / "faith").mkdir(parents=True, exist_ok=True)
+for t in TI_TEX:
+    shutil.copyfile(HERE / "art" / "touhou-items" / f"{t}.png", oa / "textures" / "block" / "faith" / f"{t}.png")
+
+
+def faith_tex(t):
+    return f"{NS}:block/faith/{t}"
+
+
+def auto_faces(frm, to, tex):
+    # Each face cut from its texture where the face lies, as vanilla does without uvs.
+    (x0, y0, z0), (x1, y1, z1) = frm, to
+    uv = {"north": [16 - x1, 16 - y1, 16 - x0, 16 - y0], "south": [x0, 16 - y1, x1, 16 - y0],
+          "east": [16 - z1, 16 - y1, 16 - z0, 16 - y0], "west": [z0, 16 - y1, z1, 16 - y0],
+          "up": [x0, z0, x1, z1], "down": [x0, 16 - z1, x1, 16 - z0]}
+    out = {}
+    for face, box in uv.items():
+        t = tex[face] if isinstance(tex, dict) else tex
+        a, b, c, d = box
+        # Parts above the block or past its sides take the texture's nearest 16.
+        if c - a > 16 or a < 0 or c > 16:
+            w = min(c - a, 16); a, c = 0, w
+        if d - b > 16 or b < 0 or d > 16:
+            h = min(d - b, 16); b, d = 0, h
+        out[face] = {"uv": [a, b, c, d], "texture": t}
+    return out
+
+
+# The shrine's cubes in Little Maid's model, and the texture each is now made of.
+_geo = json.loads((HERE / "art" / "littlemaid" / "shrine.geo.json").read_text())["minecraft:geometry"][0]["bones"][0]["cubes"]
+_wood, _end = "#wood", "#wood_end"
+SHRINE_LOOK = [
+    "#stone",                                                   # the plinth
+    "#stone",                                                   # under the step (hidden)
+    {"north": "#holy", "south": "#holy", "east": "#holy", "west": "#holy", "up": _end, "down": "#stone"},  # the step
+    "#paper",                                                   # the sanctum's core (hidden)
+    {"north": "#paper", "south": _wood, "east": _wood, "west": _wood, "up": _end, "down": _end},  # the sanctum
+    _end,                                                       # the eaves
+    _wood, _wood,                                               # the roof
+    {"north": "#rope_end", "south": "#rope_end", "east": "#rope", "west": "#rope", "up": "#rope", "down": "#rope"},  # the ridge
+]
+elements = []
+for cube, tex in zip(_geo, SHRINE_LOOK):
+    ox, oy, oz = cube["origin"]; sx, sy, sz = cube["size"]
+    frm, to = [ox + 8, oy, oz + 8], [ox + 8 + sx, oy + sy, oz + 8 + sz]
+    e = {"from": frm, "to": to, "faces": auto_faces(frm, to, tex)}
+    if "rotation" in cube:
+        px, py, pz = cube["pivot"]
+        # Bedrock to Java: the z turn keeps its sign.
+        e["rotation"] = {"angle": cube["rotation"][2], "axis": "z", "origin": [px + 8, py, pz + 8]}
+    elements.append(e)
+write(oa / "models" / "block" / "faith_shrine.json", {
+    "parent": "minecraft:block/block",
+    "textures": {"particle": faith_tex("onbashira_pillar_side"), "wood": faith_tex("onbashira_pillar_side"),
+                 "wood_end": faith_tex("onbashira_pillar_end"), "holy": faith_tex("holy_stone_all"),
+                 "rope": faith_tex("rope_block_side"), "rope_end": faith_tex("rope_block_end"),
+                 "paper": faith_tex("paper_block_all"), "stone": faith_tex("compact_stone_all")},
+    "elements": elements,
+})
+write(od / "horizon" / "block" / "faith_shrine.json", {
+    "template": "minecraft:lantern",
+    "properties": {"hardness": 2.0, "explosion_resistance": 6.0, "sounds": "minecraft:wood", "light": 7,
+                   "requires_tool": False},
+    "shapes": {"default": [[0.0, 0.0, 0.0, 1.0, 1.0, 1.0]]},
+    "item": True,
+})
+write(oa / "items" / "faith_shrine.json", {"model": {"type": "minecraft:model", "model": f"{NS}:block/faith_shrine"}})
+write(oa / "blockstates" / "faith_shrine.json", {"variants": {"": {"model": f"{NS}:block/faith_shrine"}}})
+write(od / "loot_table" / "blocks" / "faith_shrine.json", {"type": "minecraft:block", "pools": [{
+    "rolls": 1, "conditions": [{"condition": "minecraft:survives_explosion"}],
+    "entries": [{"type": "minecraft:item", "name": f"{NS}:faith_shrine"}]}]})
+write(od / "horizon" / "menu" / "faith_shrine.json", {"slots": 1, "data_slots": 0})
+lang[f"block.{NS}.faith_shrine"] = lang[f"item.{NS}.faith_shrine"] = "Faith Shrine"
+lang[f"container.{NS}.faith_shrine"] = "Faith Shrine"
+
 # ---- The Kappa Cells: the user's texture on every face, the Upgraded one's border red and the
 # Giga one's gold (art/generators.py). No loot table: breaking one drops it with its energy, from
 # the code. Its menu shows its energy (`mod/src/cell.rs`). ----
@@ -450,7 +531,7 @@ I, R = "minecraft:iron_ingot", "minecraft:redstone"
 
 # The Kappa Guide: a written book that teaches the mod, crafted from a book and a Kappa Alloy.
 GUIDE = [
-    "§lKappa Guide§r\nNitori's notes.\n\n1 Alloys\n2 Fairy power\n3 Boiler\n4 Turbine\n5 Sun and wind\n6 Cells\n7 Pipes\n8 Wrench\n9 Storage\n10 Dolls\n11 Energies",
+    "§lKappa Guide§r\nNitori's notes.\n1 Alloys\n2 Fairy power\n3 Boiler\n4 Turbine\n5 Sun and wind\n6 Cells\n7 Pipes\n8 Wrench\n9 Storage\n10 Dolls\n11 Energies\n12 Faith",
     "§l1 Alloys§r\n\nKappa Alloy: an iron ingot and a gold ingot, shapeless.\n\nUpgraded Kappa Alloy: Kappa Alloy and diamonds in a powered Metallurgic Infuser.",
     "§l1 Alloys§r\n\nGiga Kappa Alloy: four Upgraded Kappa Alloy, four gold blocks and a netherite ingot.\n\nThe better machines and cells need the better alloys.",
     "§l2 Fairy power§r\n\nCraft Fairy Jars and use one on a fairy to catch it: up to 8 of one kind.\n\nA Kappa Extractor makes jars into Fairy Milk and Gensokyo Blooms into Bloom Nectar.",
@@ -469,6 +550,14 @@ GUIDE = [
     "§l10 Dolls§r\n\nA Doll Charger spends power to look after Alice Dolls near it.\n\nNitori runs on FE: 100 a block, her own 10,000, and her battery.",
     "§l10 Nitori§r\n\nShe builds your Horizonmatica placement with blocks from the chest by her anchor.\n\nA Doll Charger beside her anchor is her home: she charges on it.",
     "§l11 Energies§r\n\nExperience Energy: FE made into flat levels, 50,000 FE each. A blue +N after your level.\n\nPoint Energy: kept.\n\nNothing makes either yet.",
+    "§l12 Faith§r\n\nFaith Energy (☆E) gathers at Faith Shrines.\n\nOne ☆E is worth about 400 FE, but ☆E never becomes FE.\n\nIt is for carrying and managing the other energies.",
+    "§l12 Faith Shrine§r\n\nCraft: 3 Enchanted Rope over Onbashira, a Faith item and Onbashira, over 3 Compact Stone.\n\nA shrine is yours when you set it down.",
+    "§l12 The frame§r\nAn 8 by 8 square, as Little Maid's altar.\n\nHoly Stone posts, 3 high: front row at 3 and 6; both sides at rows 3 and 6.\n\nShrine: on the ground in the middle 2 by 2.",
+    "§l12 The torii§r\nOnbashira, back row:\nlegs at 3 and 6, 3 high\nbeam 2 to 7 on top\none more on each leg\ntop beam 2 to 7\n\nAny side can be the back.",
+    "§l12 One pool§r\n\nAll your shrines share one pool of ☆E, and it has no limit.\n\nA shrine in a whole frame gathers 1 ☆E a minute. A second shrine is no faster.",
+    "§l12 One pool§r\n\nA second shrine only gathers instead when the first isn't loaded.\n\nWhat you build round your shrines later will add to the rate, and that adds up.",
+    "§l12 Sending§r\nRight-click your shrine: your faith, and the players online by name.\n\nPick one, set 1 to 50 ☆E every 5 ticks (right-click the - and + for 10), and Send.",
+    "§l12 Sending§r\n\nIt goes from your pool to theirs until you Stop, leave, or run out.\n\nNobody is shown where anyone is: only names.",
     "§lTips§r\n\nRight-click a machine with an empty hand for its screen. Hover the bars for numbers.\n\nAny tool mines Kappa blocks; a pickaxe is faster.\n\nGood luck, engineer!",
 ]
 for page in GUIDE:
@@ -510,6 +599,15 @@ write(od / "recipe" / "kappa_alloy.json", {
     "type": "minecraft:crafting_shaped", "category": "misc", "pattern": ["UWU", "WHW", "UWU"],
     "key": {"U": f"{NS}:upgraded_kappa_alloy", "W": "#minecraft:wool", "H": "alice_dolls:doll_core"},
     "result": {"id": "alice_dolls:nitori_doll"},
+}, indent=2) + chr(10), encoding="utf-8")
+# The Faith Shrine, from Touhou Items' blocks and a Faith item: skipped without Touhou Items.
+(od / "recipe" / "faith_shrine.json").write_text(json.dumps({
+    "neoforge:conditions": [{"type": "neoforge:item_exists", "item": f"thkaguyamod:{i}"}
+                            for i in ("rope_block", "onbashira_pillar", "faith_item", "compact_stone")],
+    "type": "minecraft:crafting_shaped", "category": "misc", "pattern": ["RRR", "OFO", "CCC"],
+    "key": {"R": "thkaguyamod:rope_block", "O": "thkaguyamod:onbashira_pillar", "F": "thkaguyamod:faith_item",
+            "C": "thkaguyamod:compact_stone"},
+    "result": {"id": f"{NS}:faith_shrine"},
 }, indent=2) + chr(10), encoding="utf-8")
 shaped("kappa_cell", ["GRG", "RDR", "GRG"], {"G": "minecraft:gold_ingot", "R": "minecraft:redstone_block", "D": "minecraft:diamond"})
 shaped("kappa_energy_pipe", ["IRI"], {"I": I, "R": R}, 8)
@@ -555,7 +653,7 @@ rust = ["//! This mod's recipes, written by gen_content.py: handed to the server
         'pub const SYNCED_TYPES: &[&str] = &[' + ", ".join(f'"{t}"' for t in SYNCED) + '];', "",
         "/// `recipe/<namespace>:<path>` and the recipe's JSON.", "pub const FILES: &[(&str, &str)] = &["]
 for f in sorted((od / "recipe").glob("*.json")):
-    if f.stem == "nitori_doll":
+    if f.stem in ("nitori_doll", "faith_shrine"):
         rust += ["    (", f'        "recipe/{NS}:{f.stem}",', f'        include_str!("../data/{NS}/recipe/{f.name}"),', "    ),"]
         continue
     rust.append(f'    ("recipe/{NS}:{f.stem}", r##"{json.dumps(json.loads(f.read_text()), separators=(",", ":"))}"##),')
@@ -566,7 +664,7 @@ write(od / "horizon" / "creative_tab" / "kappa_tech.json", {
     "title": "Kappa Tech", "icon": f"{NS}:kappa_boiler",
     "items": [f"{NS}:{b[0]}" for b in BLOCKS] + [f"{NS}:doll_charger"] + [f"{NS}:{c[0]}" for c in CELLS]
              + [f"{NS}:{g[0]}" for g in GENERATORS] + [f"{NS}:{p[0]}" for p in PIPES]
-             + [f"{NS}:{c[0]}" for c in CHESTS] + [f"{NS}:{i[0]}" for i in ITEMS],
+             + [f"{NS}:{c[0]}" for c in CHESTS] + [f"{NS}:faith_shrine"] + [f"{NS}:{i[0]}" for i in ITEMS],
 })
 lang[f"itemGroup.{NS}.kappa_tech"] = "Kappa Tech"
 write(oa / "lang" / "en_us.json", lang)

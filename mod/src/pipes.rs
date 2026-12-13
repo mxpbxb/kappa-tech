@@ -21,7 +21,7 @@
 //!
 //! The blocks pipes pull from, and their upgrades, are kept in `<world>/kappa_tech/pipes.tsv`.
 
-use std::collections::{HashSet, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{LazyLock, Mutex, OnceLock};
@@ -368,7 +368,37 @@ fn with_marks<R>(host: &dyn ServerHost, f: impl FnOnce(&mut Marks) -> (R, bool))
 
 /// The blocks a network of `pipe` touches, from the pipes `starts`: each block (not a pipe of
 /// it, not air) and the side of it a pipe touches, nearest first.
+/// A network's ends, kept for a second: the energy and item pipes ask every tick, and walking
+/// every pipe again each time was most of the mod's server load. A pipe placed or broken shows
+/// within the second.
+type NetKey = (&'static str, String, Vec<[i32; 3]>);
+static NETWORKS: LazyLock<Mutex<(u64, HashMap<NetKey, Vec<([i32; 3], Direction)>>)>> = LazyLock::new(Default::default);
+
 pub fn network(host: &dyn ServerHost, level: LevelRef, pipe: Pipe, starts: &[[i32; 3]]) -> Vec<([i32; 3], Direction)> {
+    let second = crate::ticks() / 20;
+    let mut sorted = starts.to_vec();
+    sorted.sort_unstable();
+    let key: NetKey = (pipe.block(), level.dimension_id().to_owned(), sorted);
+    if let Ok(mut cache) = NETWORKS.lock() {
+        if cache.0 != second {
+            *cache = (second, HashMap::new());
+        }
+        if let Some(ends) = cache.1.get(&key) {
+            return ends.clone();
+        }
+    }
+    let ends = network_now(host, level, pipe, starts);
+    if let Ok(mut cache) = NETWORKS.lock()
+        && cache.0 == second
+        && cache.1.len() < 4096
+    {
+        cache.1.insert(key, ends.clone());
+    }
+    ends
+}
+
+/// A network's ends, walked now.
+pub fn network_now(host: &dyn ServerHost, level: LevelRef, pipe: Pipe, starts: &[[i32; 3]]) -> Vec<([i32; 3], Direction)> {
     let mut seen: HashSet<[i32; 3]> = starts.iter().copied().collect();
     let mut queue: VecDeque<[i32; 3]> = starts.iter().copied().collect();
     let mut ends = Vec::new();
@@ -890,7 +920,7 @@ pub fn wrench_click(host: &mut dyn ServerHost, click: &mod_api::BlockClick<'_>) 
         return Some(());
     }
     if let Some(pipe) = Pipe::of_block(&here) {
-        let ends = network(host, level, pipe, &[click.pos]);
+        let ends = network_now(host, level, pipe, &[click.pos]);
         let pulled = with_marks(host, |m| (ends.iter().filter(|(q, _)| m.has(pipe, &dimension, *q)).count(), false)).unwrap_or(0);
         if pipe == Pipe::Cable {
             say(host, format!("{}: {} block{} joined", pipe.name(), ends.len(), if ends.len() == 1 { "" } else { "s" }));
