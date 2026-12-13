@@ -58,7 +58,7 @@ pub const FE_WORTH: u64 = 400;
 pub const SEND_RATE: (u64, u64) = (1, 50);
 /// The altar's schematic, for Horizonmatica.
 pub const SCHEMATIC: &str = "kappa_faith_altar.nbt";
-const SCHEMATIC_BYTES: &[u8] = include_bytes!("../schematic/kappa_faith_altar.nbt");
+const SCHEMATIC_BYTES: &[u8] = crate::altar_schematic::BYTES;
 
 /// The frame, as Little Maid's `altar_north` lays it out in an 8 by 8 square: x across, y up, z
 /// back to front (the torii at z 7).

@@ -32,6 +32,7 @@ mod wind;
 mod gui_kit;
 mod screens;
 mod energies;
+mod altar_schematic;
 mod shrine;
 
 use std::collections::{HashMap, HashSet};

@@ -592,6 +592,13 @@ def altar_nbt():
 assert len(altar_cells()) == 38
 (out / "schematic").mkdir(exist_ok=True)
 (out / "schematic" / "kappa_faith_altar.nbt").write_bytes(altar_nbt())
+# The same bytes in the code: the native package carries src/ but not schematic/.
+_bytes = altar_nbt()
+(out / "src" / "altar_schematic.rs").write_text(
+    "//! The Faith Altar's schematic (`kappa_faith_altar.nbt`), written by gen_content.py.\n\n"
+    "pub const BYTES: &[u8] = &[\n"
+    + "".join("    " + ", ".join(str(b) for b in _bytes[i:i + 20]) + ",\n" for i in range(0, len(_bytes), 20))
+    + "];\n", encoding="utf-8")
 
 # The Kappa Guide: a written book that teaches the mod, crafted from a book and a Kappa Alloy.
 GUIDE = [
