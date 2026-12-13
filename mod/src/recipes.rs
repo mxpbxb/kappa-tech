@@ -15,10 +15,6 @@ pub const FILES: &[(&str, &str)] = &[
     ("recipe/kappa_tech:diamond_to_obsidian_chest_upgrade", r##"{"type":"minecraft:crafting_shaped","category":"misc","pattern":["MMM","MUM","MMM"],"key":{"M":"minecraft:obsidian","U":"kappa_tech:upgraded_kappa_alloy"},"result":{"id":"kappa_tech:diamond_to_obsidian_chest_upgrade","count":1}}"##),
     ("recipe/kappa_tech:doll_charger", r##"{"type":"minecraft:crafting_shaped","category":"misc","pattern":["GAG","IRI","III"],"key":{"G":"minecraft:gold_ingot","A":"minecraft:golden_apple","I":"minecraft:iron_ingot","R":"minecraft:redstone"},"result":{"id":"kappa_tech:doll_charger","count":1}}"##),
     ("recipe/kappa_tech:fairy_jar", r##"{"type":"minecraft:crafting_shaped","category":"misc","pattern":["GNG","G G","GGG"],"key":{"G":"minecraft:glass","N":"minecraft:iron_nugget"},"result":{"id":"kappa_tech:fairy_jar","count":2}}"##),
-    (
-        "recipe/kappa_tech:faith_shrine",
-        include_str!("../data/kappa_tech/recipe/faith_shrine.json"),
-    ),
     ("recipe/kappa_tech:giga_kappa_alloy", r##"{"type":"minecraft:crafting_shaped","category":"misc","pattern":["GUG","UNU","GUG"],"key":{"G":"minecraft:gold_block","U":"kappa_tech:upgraded_kappa_alloy","N":"minecraft:netherite_ingot"},"result":{"id":"kappa_tech:giga_kappa_alloy","count":1}}"##),
     ("recipe/kappa_tech:giga_kappa_cell", r##"{"type":"minecraft:crafting_shaped","category":"misc","pattern":["GRG","RCR","GRG"],"key":{"G":"kappa_tech:giga_kappa_alloy","R":"minecraft:redstone_block","C":"kappa_tech:upgraded_kappa_cell"},"result":{"id":"kappa_tech:giga_kappa_cell","count":1}}"##),
     ("recipe/kappa_tech:gold_to_diamond_chest_upgrade", r##"{"type":"minecraft:crafting_shaped","category":"misc","pattern":["MMM","MUM","MMM"],"key":{"M":"minecraft:diamond","U":"kappa_tech:upgraded_kappa_alloy"},"result":{"id":"kappa_tech:gold_to_diamond_chest_upgrade","count":1}}"##),

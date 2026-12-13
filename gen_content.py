@@ -695,10 +695,7 @@ shaped("kappa_energy_pipe", ["IRI"], {"I": I, "R": R}, 8)
 shaped("kappa_item_pipe", ["IAI"], {"I": I, "A": f"{NS}:upgraded_kappa_alloy"}, 16)
 shaped("kappa_gas_pipe", ["IBI"], {"I": I, "B": "minecraft:bucket"}, 8)
 shaped("kappa_wrench", ["I I", " G ", " I "], {"I": I, "G": "minecraft:green_dye"})
-# The Faith Shrine, a wireless energy controller: XNet's controller recipe, an Upgraded Kappa
-# Alloy for its machine frame.
-shaped("faith_shrine", ["PCP", "rFr", "igi"], {"P": "minecraft:repeater", "C": "minecraft:comparator", "r": R,
-                                               "F": f"{NS}:upgraded_kappa_alloy", "i": I, "g": "minecraft:gold_ingot"})
+# The Faith Shrine has no recipe for now (creative tab only).
 # The Building Gadget, crafted as in Building Gadgets 2.
 shaped("building_gadget", ["IRI", "DRD", "ILI"], {"I": I, "R": R, "D": "minecraft:diamond", "L": "minecraft:lapis_lazuli"})
 for _id, _name in (("gadget_menu", "Building Gadget menu"), ("gadget_range", "Building Gadget range"),
