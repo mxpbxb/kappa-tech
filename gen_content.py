@@ -450,6 +450,7 @@ ITEMS = [
     ("bloom_nectar", "Bloom Nectar", 64, "rare"),
     ("kappa_wrench", "Kappa Wrench", 1, "common"),
     ("building_gadget", "Building Gadget", 1, "uncommon"),
+    ("kappa_guide", "Kappa Guide", 1, "uncommon"),
     ("basic_pipe_upgrade", "Basic Pipe Upgrade", 16, "common"),
     ("improved_pipe_upgrade", "Improved Pipe Upgrade", 16, "uncommon"),
     ("advanced_pipe_upgrade", "Advanced Pipe Upgrade", 16, "rare"),
@@ -653,19 +654,38 @@ for page in GUIDE:
     # 14 lines of about 19 characters fit a page.
     text = page_text(page)
     assert sum(1 + max(len(line) - 1, 0) // 19 for line in text.replace("§l", "").replace("§r", "").split("\n")) <= 14, text
+# The guide is its own item, so JEI lists it as the Kappa Guide; once it is in a player's
+# inventory guide.rs turns it into the written book below (vanilla opens only written books).
 write(od / "recipe" / "kappa_guide.json", {
     "type": "minecraft:crafting_shapeless", "category": "misc",
     "ingredients": ["minecraft:book", f"{NS}:kappa_alloy"],
-    "result": {"id": "minecraft:written_book", "count": 1, "components": {
-        "minecraft:item_model": f"{NS}:kappa_guide",
-        "minecraft:written_book_content": {"title": "Kappa Guide", "author": "Nitori Kawashiro", "generation": 0,
-                                           "resolved": True, "pages": GUIDE}}},
+    "result": {"id": f"{NS}:kappa_guide", "count": 1},
 })
+BOOK = {"title": {"raw": "Kappa Guide"}, "author": "Nitori Kawashiro", "generation": 0, "resolved": True, "pages": GUIDE}
 
-# The guide's own look: vanilla's written book with a teal cover (art/teal_book.py made
-# art/user/items/kappa_guide.png). Only the model is ours; the item stays a written book.
-write(oa / "items" / "kappa_guide.json", {"model": {"type": "minecraft:model", "model": f"{NS}:item/kappa_guide"}})
-write(oa / "models" / "item" / "kappa_guide.json", {"parent": "minecraft:item/generated", "textures": {"layer0": f"{NS}:item/kappa_guide"}})
+
+def rust_tag(v):
+    """The Rust that builds NBT value `v` (strings, ints, bools, lists and dicts)."""
+    if isinstance(v, bool):
+        return f"Tag::Byte({int(v)})"
+    if isinstance(v, int):
+        return f"Tag::Int({v})"
+    if isinstance(v, str):
+        return f"s({json.dumps(v, ensure_ascii=False)})"
+    if isinstance(v, list):
+        return "Tag::List(vec![" + ", ".join(rust_tag(x) for x in v) + "])"
+    return "c(vec![" + ", ".join(f"({json.dumps(k)}, {rust_tag(x)})" for k, x in v.items()) + "])"
+
+
+(out / "src" / "guide_pages.rs").write_text(
+    "// Made by gen_content.py from its GUIDE pages: do not edit.\n"
+    "use mod_api::{Compound, Tag};\n\n"
+    "fn s(text: &str) -> Tag {\n    Tag::String(text.into())\n}\n\n"
+    "fn c(entries: Vec<(&'static str, Tag)>) -> Tag {\n    let mut compound = Compound::new();\n"
+    "    for (key, value) in entries {\n        compound.insert(key.into(), value);\n    }\n    Tag::Compound(compound)\n}\n\n"
+    "/// The Kappa Guide's `minecraft:written_book_content`.\n"
+    "pub fn content() -> Tag {\n    " + rust_tag(BOOK) + "\n}\n",
+    encoding="utf-8")
 
 shaped("fairy_jar", ["GNG", "G G", "GGG"], {"G": "minecraft:glass", "N": "minecraft:iron_nugget"}, 2)
 shaped("kappa_extractor", ["IGI", "IPI", "IRI"], {"I": I, "G": "minecraft:glass", "P": "minecraft:piston", "R": R})
