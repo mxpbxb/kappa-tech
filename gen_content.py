@@ -550,7 +550,7 @@ VAULT_ART = HERE / "art" / "vault"
 (oa / "textures" / "block" / "vault").mkdir(parents=True, exist_ok=True)
 (oa / "textures" / "item").mkdir(parents=True, exist_ok=True)
 for f in sorted(VAULT_ART.glob("*.png*")):
-    at = "item" if f.name.split(".")[0] in ("vault_crystal", "vault_rock") else "block/vault"
+    at = "item" if f.name.split(".")[0] in ("vault_crystal", "vault_rock", "heart") else "block/vault"
     shutil.copyfile(f, oa / "textures" / at / f.name)
 
 
@@ -662,6 +662,8 @@ for machine in ("kappa_extractor", "kappa_boiler", "moisture_turbine", "solar_ge
 
 # ---- Items: id, name, stack size, rarity ----
 ITEMS = [
+    # Vault Hunters' Giant's Heart: everyone's own, in Curios' Heart slot (mod/src/hearts.rs).
+    ("heart", "Heart", 1, "epic"),
     ("vault_rock", "Vault Rock", 64, "uncommon"),
     ("vault_crystal", "Vault Crystal", 1, "epic"),
     ("fairy_jar", "Fairy Jar", 16, "common"),
@@ -825,7 +827,7 @@ _bytes = altar_nbt()
 
 # The Kappa Guide: a written book that teaches the mod, crafted from a book and a Kappa Alloy.
 GUIDE = [
-    "§lKappa Guide§r\nNitori's notes.\n1 Alloys\n2 Fairy, 3 Boiler\n4 Turbine, 5 Sun\n6 Cells, Server\n7 Pipes, 8 Wrench\n9 Storage\n10 Gadget\nTie-ins:\n11 Faith, 12 Shrine\n13 Dolls\n14 Energies\n15 Vaults",
+    "§lKappa Guide§r\nNitori's notes.\n1 Alloys\n2 Fairy, 3 Boiler\n4 Turbine, 5 Sun\n6 Cells, Server\n7 Pipes, 8 Wrench\n9 Storage\n10 Gadget\nTie-ins:\n11 Faith, 12 Shrine\n13 Dolls\n14 Heart\n15 Vaults",
     "§lFirst§r\n\nRight-click a machine with an empty hand for its screen. Hover the bars for numbers.\n\nAny tool mines Kappa blocks; a pickaxe is faster.\n\nGood luck, engineer!",
     "§l1 Alloys§r\n\nKappa Alloy: an iron ingot and a gold ingot, shapeless.\n\nUpgraded Kappa Alloy: Kappa Alloy and diamonds in a powered Metallurgic Infuser.",
     "§l1 Alloys§r\n\nGiga Kappa Alloy: four Upgraded Kappa Alloy, four gold blocks and a netherite ingot.\n\nThe better machines and cells need the better alloys.",
@@ -865,7 +867,8 @@ GUIDE = [
     "§l13 Dolls§r\n\nA Doll Charger spends power to look after Alice Dolls near it.\n\nNitori runs on FE: 100 a block, her own 10,000, and her battery.",
     "§l13 Nitori§r\n\nShe builds your Horizonmatica placement with blocks from the chest by her anchor.\n\nA Doll Charger beside her anchor is her home: she charges on it.",
     "§l13 Battery§r\n\nA charged Kappa Cell in Nitori's battery slot powers her.",
-    "§l14 Energies§r\n\nExperience Energy: FE made into flat levels, 50,000 FE each. A blue +N after your level.\n\nPoint Energy: kept.\n\nNothing makes either yet.",
+    "§l14 Your heart§r\n\nIt sits in the Heart slot and never leaves you.\n\nIt holds Virtual Experience (the blue +N, 50,000 FE a level) and 5 Point Energy.\n\nNothing makes either yet.",
+    "§l14 Your heart§r\n\nA kappa's holds 4 points, but 5M FE too. Our tools use 10% less and draw on it.\n\nSneak-click a cell or server with an empty hand to fill it.",
     "§l15 Vaults§r\nAfter Vault Hunters.\n\nUse a Vault Rock on a Vault Altar. It asks for four things: click them in, or drop them near it. Then power it with redstone for a Vault Crystal.",
     "§l15 Vaults§r\n\nBuild a frame, 2x3 inside or more, of blackstone or vault stone. Use the crystal on it.\n\nOne crystal is one vault. Friends have a minute to follow you in.",
     "§l15 Vaults§r\n\n25 minutes, from when you leave the first room. Light 3 obelisks, beat the boss and loot its crate.\n\nThe first room's portal takes you home any time.",
@@ -1007,11 +1010,14 @@ for f in sorted((od / "recipe").glob("*.json")):
 rust.append("];")
 (out / "src" / "recipes.rs").write_text("\n".join(rust) + "\n", encoding="utf-8")
 
+# What Curios lets no one take out of its slot, or lose by dying.
+write(out / "data" / "curios" / "tags" / "item" / "bound.json", {"replace": False, "values": [f"{NS}:heart"]})
+
 write(od / "horizon" / "creative_tab" / "kappa_tech.json", {
     "title": "Kappa Tech", "icon": f"{NS}:kappa_boiler",
     "items": [f"{NS}:{b[0]}" for b in BLOCKS] + [f"{NS}:doll_charger"] + [f"{NS}:{c[0]}" for c in CELLS] + [f"{NS}:kappa_server"]
              + [f"{NS}:{g[0]}" for g in GENERATORS] + [f"{NS}:{p[0]}" for p in PIPES]
-             + [f"{NS}:{c[0]}" for c in CHESTS] + [f"{NS}:faith_shrine"] + [f"{NS}:{b}" for b in VAULT_BLOCKS] + [f"{NS}:{i[0]}" for i in ITEMS],
+             + [f"{NS}:{c[0]}" for c in CHESTS] + [f"{NS}:faith_shrine"] + [f"{NS}:{b}" for b in VAULT_BLOCKS] + [f"{NS}:{i[0]}" for i in ITEMS if i[0] != "heart"],
 })
 lang[f"itemGroup.{NS}.kappa_tech"] = "Kappa Tech"
 write(oa / "lang" / "en_us.json", lang)

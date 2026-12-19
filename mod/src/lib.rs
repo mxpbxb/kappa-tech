@@ -40,6 +40,7 @@ mod guide;
 mod guide_pages;
 mod server;
 mod vault;
+pub mod hearts;
 
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
@@ -106,6 +107,7 @@ pub fn tooltip_for(item: &str) -> Option<&'static str> {
         "kappa_tech:gold_to_diamond_chest_upgrade" => "Use it on a Gold Chest: it becomes a Diamond Chest, its items kept",
         "kappa_tech:diamond_to_obsidian_chest_upgrade" => "Use it on a Diamond Chest: it becomes an Obsidian Chest, its items kept",
         "kappa_tech:netherite_chest_upgrade" => "Use it on an Obsidian Chest: it becomes a Netherite Chest, its items kept",
+        hearts::HEART => "Your heart holds your Virtual Experience and Point Energy",
         vault::ALTAR => "Use a Vault Rock on it, give it the four things it asks for, then redstone: it makes a Vault Crystal",
         vault::ROCK => "Begins a Vault Crystal on a Vault Altar, or brings back what you lost in a vault",
         vault::CRYSTAL => "Use it on a frame of blackstone or vault stone (2 by 3 inside or more): it opens one vault, once",
@@ -122,6 +124,7 @@ pub fn tooltip_for(item: &str) -> Option<&'static str> {
 }
 
 const TOOLTIP_ITEMS: &[&str] = &[
+    hearts::HEART,
     vault::ALTAR,
     vault::ROCK,
     vault::CRYSTAL,
@@ -880,6 +883,7 @@ impl mod_api::Hooks for Mod {
         }
         let handled = vault::click_block(host, event.click).is_some()
             || shrine_net::click_block(host, event.click).is_some()
+            || hearts::click_block(host, event.click).is_some()
             || pipes::wrench_click(host, event.click).is_some()
             || pipes::upgrade_click(host, event.click).is_some()
             || server::click_block(host, event.click).is_some()
@@ -909,6 +913,14 @@ impl mod_api::Hooks for Mod {
             Some(b @ (server::SERVER | server::UPPER)) => server::broken(host, event.pos, b),
             Some(b) if b == vault::ALTAR || vault::CHESTS.contains(&b) => vault::broken(host, event.pos, b),
             _ => {}
+        }
+        Flow::Continue
+    }
+
+    /// No heart is ever on the ground: it stays with its player.
+    fn entity_join_level(&self, host: &mut dyn ServerHost, event: &mut mod_api::EntityJoinLevelEvent<'_>) -> Flow {
+        if event.kind == "minecraft:item" && hearts::strays(host, host.entity(event.entity)) {
+            return Flow::Cancel;
         }
         Flow::Continue
     }
@@ -1004,7 +1016,7 @@ impl mod_api::Hooks for Mod {
         server::menu_closed(event);
     }
 
-    /// Experience Energy's levels after the experience level over the hotbar.
+    /// Virtual Experience's levels after the experience level over the hotbar.
     fn gui_render_post(&self, host: &dyn ClientHost, event: &mut mod_api::GuiRenderPostEvent<'_>) {
         if !event.gui_hidden {
             energies::draw_hud(host, event.batch);
@@ -1038,6 +1050,7 @@ impl mod_api::Hooks for Mod {
         if tick % 20 == 0 {
             pipes::sweep(host);
             energies::tick(host);
+            hearts::tick(host);
             shrine::tick(host);
             shrine_net::refresh(host);
             second(host);
