@@ -178,11 +178,11 @@ fn line(text: String, color: &str) -> Tag {
 }
 
 /// The heart's name and what it says it holds.
-fn words(race: &str, held: energies::Energies, kappa: bool) -> Compound {
+fn words(race: &str, held: energies::Energies, levels: u32, kappa: bool) -> Compound {
     let grouped = crate::shrine::grouped;
     let (name, color) = heart_of(race);
     let mut lore = vec![
-        line(format!("Virtual Experience: {} levels", grouped(held.exp_levels())), "#55A8FF"),
+        line(format!("Virtual Experience: {} levels", grouped(u64::from(levels))), "#55A8FF"),
         line(format!("Point Energy: {}/{}", held.points, if kappa { KAPPA_POINTS } else { POINTS }), "#FF5555"),
     ];
     if kappa {
@@ -207,9 +207,10 @@ pub fn tick(host: &mut dyn ServerHost) {
         // Not before the game has said who they are: a moment after they join.
         let Some(race) = race_of(player.uuid()) else { continue };
         let held = energies::keep_points_under(host, player.uuid(), points_cap(player.uuid()));
+        let levels = crate::vexp::of(host, player.uuid()) / crate::vexp::LEVEL;
         sweep(host, player);
         let Some(mut stack) = crate::stack_of(host, HEART) else { return };
-        if stack.apply_components(&words(&race, held, is_kappa(player.uuid()))).is_ok() {
+        if stack.apply_components(&words(&race, held, levels, is_kappa(player.uuid()))).is_ok() {
             put(host, player, &stack);
         }
     }

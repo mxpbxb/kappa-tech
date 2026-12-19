@@ -39,6 +39,7 @@ BLOCKS = [
     ("kappa_boiler", "Kappa Boiler", "front", 7),
     ("moisture_turbine", "Moisture Turbine", "front", 0),
     ("metallurgic_infuser", "Metallurgic Infuser", "front", 0),
+    ("vexp_converter", "VEXP Converter", None, 0),
     ("kappa_terminal", "Kappa Terminal", "front", 0),
 ]
 # Faces the user drew (art/user/), over the drawn-by-code ones. The Kappa casing's side, bottom
@@ -51,6 +52,7 @@ DRAWN = {
     "kappa_boiler": {**CASING, "north": f"{NS}:block/kappa_boiler_front"},
     "moisture_turbine": {**CASING, "north": f"{NS}:block/moisture_turbine_front"},
     "metallurgic_infuser": {**CASING, "north": f"{NS}:block/metallurgic_infuser_front"},
+    "vexp_converter": {k: f"{NS}:block/vexp_converter" for k in ("north", "south", "east", "west", "up", "down", "particle")},
     "kappa_terminal": {**CASING, "north": f"{NS}:block/kappa_terminal_front"},
 }
 for block, name, front, light in BLOCKS:
@@ -351,6 +353,8 @@ write(oa / "models" / "item" / "wind_generator.json", {
 })
 write(od / "horizon" / "menu" / "metallurgic_infuser.json", {"slots": 3, "data_slots": 5})
 lang[f"container.{NS}.metallurgic_infuser"] = "Metallurgic Infuser"
+write(od / "horizon" / "menu" / "vexp_converter.json", {"slots": 2, "data_slots": 4})
+lang[f"container.{NS}.vexp_converter"] = "VEXP Converter"
 # The Kappa Terminal's menu: a crafting table's grid (0 to 8) and result (9); the network's items
 # are drawn over its screen by the code (`mod/src/terminal.rs`).
 write(od / "horizon" / "menu" / "kappa_terminal.json", {"slots": 10, "crafting": {"grid": 0, "result": 9}})
@@ -875,7 +879,8 @@ GUIDE = [
     "§l13 Battery§r\n\nA charged Kappa Cell in Nitori's battery slot powers her.",
     "§l13 Remote§r\nGive Nitori a Remote Receiver in her chip row, and a Camera Extension to see through her.\n\nUse the Remote Controller: walk, jump, mine and build as her. Sneak to let go.",
     "§l13 Remote§r\n\nWithin 64 blocks. She mines up to ore, slowly, and builds from her row: 100 FE a block.\n\nThe mouse wheel picks the slot.",
-    "§l14 Your heart§r\n\nIt sits in the Heart slot and never leaves you.\n\nIt holds Virtual Experience (the blue +N, 50,000 FE a level) and 5 Point Energy.\n\nNothing makes either yet.",
+    "§l14 Your heart§r\n\nIt sits in the Heart slot and never leaves you.\n\nIt holds Virtual Experience (VEXP, the blue +N) and 5 Point Energy.",
+    "§l14 VEXP§r\nA VEXP Converter makes a level from 500,000 FE, or a max point and a power item. Its Heart button sends them to you.\n\nBrooms, spells and spell cards spend VEXP first. A gap takes 1 to halve what it does to you.",
     "§l14 Your heart§r\n\nA kappa's holds 4 points, but 5M FE too. Our tools use 10% less and draw on it.\n\nSneak-click a cell or server with an empty hand to fill it.",
     "§l15 Vaults§r\nAfter Vault Hunters.\n\nUse a Vault Rock on a Vault Altar. It asks for four things: click them in, or drop them near it. Then power it with redstone for a Vault Crystal.",
     "§l15 Vaults§r\n\nBuild a frame, 2x3 inside or more, of blackstone or vault stone. Use the crystal on it.\n\nOne crystal is one vault. Friends have a minute to follow you in.",
@@ -932,6 +937,7 @@ shaped("kappa_extractor", ["IGI", "IPI", "IRI"], {"I": I, "G": "minecraft:glass"
 shaped("kappa_boiler", ["III", "IFI", "IRI"], {"I": I, "F": "minecraft:furnace", "R": R})
 shaped("moisture_turbine", ["III", "BRB", "III"], {"I": I, "B": "minecraft:bucket", "R": R})
 shaped("metallurgic_infuser", ["IFI", "RBR", "IFI"], {"I": I, "F": "minecraft:furnace", "R": R, "B": "minecraft:iron_block"})
+shaped("vexp_converter", ["AGA", "LCL", "AGA"], {"A": f"{NS}:upgraded_kappa_alloy", "G": "minecraft:glass", "L": "minecraft:lapis_block", "C": f"{NS}:kappa_cell"})
 # Kappa Alloy: an iron ingot and a gold ingot, in any order.
 write(od / "recipe" / "kappa_alloy.json", {
     "type": "minecraft:crafting_shapeless", "category": "misc",

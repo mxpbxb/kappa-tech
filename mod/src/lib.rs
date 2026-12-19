@@ -22,7 +22,9 @@
 mod cell;
 mod chests;
 mod terminal;
+mod converter;
 mod infuser;
+pub mod vexp;
 pub mod fairies;
 mod jars;
 pub mod machines;
@@ -81,6 +83,7 @@ pub fn tooltip_for(item: &str) -> Option<&'static str> {
         WIND => "Makes 24 FE a tick at Y 24, rising to 192 FE a tick at Y 255. Needs 4 blocks of open air above it",
         GIGA_ALLOY => "Upgraded Kappa Alloy with gold blocks and netherite. Crafts the Giga Kappa Cell",
         infuser::INFUSER => "Infuses items, as Mekanism's: Kappa Alloy and diamonds make Upgraded Kappa Alloy. 20 FE a tick",
+        converter::CONVERTER => "Makes Virtual Experience: 1 level from 500,000 FE, or from a max point and a power item. Brooms, spells and gaps spend it",
         infuser::KAPPA_ALLOY => "Crafted from iron and gold. Infuse it with diamond for Upgraded Kappa Alloy",
         infuser::UPGRADED_ALLOY => "Kappa Alloy infused with diamond. Crafts the Nitori Doll, the Upgraded Kappa Cell and the generators",
         CHARGER => "Spends power to look after the Alice dolls within 8 blocks: they heal and their love grows",
@@ -170,6 +173,7 @@ const TOOLTIP_ITEMS: &[&str] = &[
     "kappa_tech:ultimate_pipe_upgrade",
     "kappa_tech:infinity_pipe_upgrade",
     infuser::INFUSER,
+    converter::CONVERTER,
     infuser::KAPPA_ALLOY,
     infuser::UPGRADED_ALLOY,
     terminal::TERMINAL,
@@ -845,6 +849,12 @@ impl mod_api::Hooks for Mod {
         let infuser_block = r.block_key(infuser::INFUSER);
         r.block_energy(&infuser_block, infuser::buffer());
         r.block_container(&infuser_block, infuser::container());
+        // The VEXP Converter: likewise.
+        let converter_type = r.block_entity_type("vexp_converter").blocks(&[converter::CONVERTER]).build();
+        let _ = r.block_entity_part(&converter_type, converter::ConverterPart);
+        let converter_block = r.block_key(converter::CONVERTER);
+        r.block_energy(&converter_block, converter::buffer());
+        r.block_container(&converter_block, converter::container());
         // Iron Chests' chests: the game's own slots, and a screen of their rows.
         for tier in chests::TIERS {
             let name = tier.block().trim_start_matches("kappa_tech:");
@@ -895,6 +905,7 @@ impl mod_api::Hooks for Mod {
             || server::click_block(host, event.click).is_some()
             || cell::click_block(host, event.click).is_some()
             || infuser::click_block(host, event.click).is_some()
+            || converter::click_block(host, event.click).is_some()
             || chests::click_block(host, event.click).is_some()
             || terminal::click_block(host, event.click).is_some()
             || shrine::click_block(host, event.click).is_some()
