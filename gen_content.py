@@ -560,6 +560,7 @@ ITEMS = [
     ("bloom_nectar", "Bloom Nectar", 64, "rare"),
     ("kappa_wrench", "Kappa Wrench", 1, "common"),
     ("building_gadget", "Building Gadget", 1, "uncommon"),
+    ("backpack", "Backpack", 1, "common"),
     ("kappa_guide", "Kappa Guide", 1, "uncommon"),
     ("basic_pipe_upgrade", "Basic Pipe Upgrade", 16, "common"),
     ("improved_pipe_upgrade", "Improved Pipe Upgrade", 16, "uncommon"),
@@ -589,6 +590,21 @@ for item, name, stack, rarity in ITEMS:
     texture = UPGRADE_TEXTURES.get(item, item)
     write(oa / "models" / "item" / f"{item}.json", {"parent": "minecraft:item/generated", "textures": {"layer0": f"{NS}:item/{texture}"}})
     lang[f"item.{NS}.{item}"] = name
+
+# ---- The Backpack: the boxes it is drawn as on a back (mod/src/backpack.rs), in vanilla's textures ----
+write(od / "horizon" / "menu" / "backpack.json", {"slots": 54})
+write(out / "data" / "curios" / "tags" / "item" / "back.json", {"replace": False, "values": [f"{NS}:backpack"]})
+BAG = [((4, 3, 6), (12, 11, 10), "wool"), ((3.5, 9.5, 5.8), (12.5, 13, 10.5), "leather"),
+       ((5, 3.5, 10), (11, 7.5, 12), "leather"), ((7, 8.5, 10), (9, 10.5, 11), "clasp")]
+write(oa / "models" / "item" / "backpack.json", {
+    "parent": "minecraft:block/block",
+    "textures": {"wool": "minecraft:block/brown_wool", "leather": "minecraft:block/brown_terracotta",
+                 "clasp": "minecraft:block/gold_block", "particle": "minecraft:block/brown_wool"},
+    "elements": [{"from": list(a), "to": list(b), "faces": {f: {"texture": f"#{t}"} for f in
+                  ("down", "up", "north", "south", "west", "east")}} for a, b, t in BAG],
+    # Its front to the viewer, and bigger than a block's: the bag is half a block.
+    "display": {"gui": {"rotation": [30, 45, 0], "translation": [0, 0, 0], "scale": [1.0, 1.0, 1.0]}},
+})
 
 # ---- The Fairy Jar set down: a glass jar whose block entity draws its fairies ----
 sys.path.insert(0, str(HERE / "art"))
@@ -732,6 +748,7 @@ GUIDE = [
     "§l7 Pipes§r\n\nThe item pipe needs Upgraded Kappa Alloy.\n\nPipe upgrades go on a pulling end and make it faster, up to 64 items a tick.",
     "§l8 Wrench§r\nUse it on a pipe's end to change it:\nPlain arm: giving\nWide plate: pulling\nNo arm: disconnected\n\nSparks or swirls: it's moving. Smoke: waiting.",
     "§l9 Storage§r\n\nChest upgrades turn a chest into iron, gold, diamond, obsidian and netherite chests, items kept.",
+    "§l9 Backpack§r\n\n54 slots, in your hand or on your back (Curios' back slots).\n\nRight-click it, or press N when you wear it. Sneak + N opens the second one.",
     "§l9 Terminal§r\n\nA Kappa Terminal shows every container its Network Cables reach as one store.\n\nSearch it (@mod too), and craft from it.",
     "§l10 Gadget§r\nThe Building Gadget, from Building Gadgets.\n\nSneak + right-click a block to pick it. Right-click to build it, up to 32 blocks away.",
     "§l10 Gadget§r\nEach block takes one from your inventory and 50 FE. It holds 500,000 FE: charge it in any charger slot.",
@@ -835,6 +852,9 @@ shaped("building_gadget", ["IRI", "DRD", "ILI"], {"I": I, "R": R, "D": "minecraf
 for _id, _name in (("gadget_menu", "Building Gadget menu"), ("gadget_range", "Building Gadget range"),
                    ("gadget_undo", "Building Gadget undo"), ("gadget_anchor", "Building Gadget anchor")):
     lang[f"key.{NS}.{_id}"] = _name
+# The Backpack: string, leather and a chest, as Sophisticated Backpacks' basic one.
+shaped("backpack", ["SLS", "SCS", "LLL"], {"S": "minecraft:string", "L": "minecraft:leather", "C": "minecraft:chest"})
+lang[f"key.{NS}.open_backpack"] = "Open the Backpack on your back"
 # Pipe upgrades, as Pipez's are crafted, each from the one before; Kappa Alloy in the first and
 # Upgraded Kappa Alloy in the third. The Infinity Upgrade is creative only, as in Pipez.
 A, UA = f"{NS}:kappa_alloy", f"{NS}:upgraded_kappa_alloy"
