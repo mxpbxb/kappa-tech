@@ -674,6 +674,10 @@ ITEMS = [
     ("kappa_wrench", "Kappa Wrench", 1, "common"),
     ("building_gadget", "Building Gadget", 1, "uncommon"),
     ("kappa_guide", "Kappa Guide", 1, "uncommon"),
+    # Alice Dolls' Nitori answers these (its remote.rs); the textures are in art/remote/.
+    ("remote_controller", "Remote Controller", 1, "uncommon"),
+    ("remote_receiver", "Remote Receiver", 1, "uncommon"),
+    ("camera_extension", "Camera Extension", 1, "uncommon"),
     ("basic_pipe_upgrade", "Basic Pipe Upgrade", 16, "common"),
     ("improved_pipe_upgrade", "Improved Pipe Upgrade", 16, "uncommon"),
     ("advanced_pipe_upgrade", "Advanced Pipe Upgrade", 16, "rare"),
@@ -702,6 +706,8 @@ for item, name, stack, rarity in ITEMS:
     texture = UPGRADE_TEXTURES.get(item, item)
     write(oa / "models" / "item" / f"{item}.json", {"parent": "minecraft:item/generated", "textures": {"layer0": f"{NS}:item/{texture}"}})
     lang[f"item.{NS}.{item}"] = name
+for part in ("remote_controller", "remote_receiver", "camera_extension"):
+    shutil.copyfile(HERE / "art" / "remote" / f"{part}.png", oa / "textures" / "item" / f"{part}.png")
 
 # ---- The Fairy Jar set down: a glass jar whose block entity draws its fairies ----
 sys.path.insert(0, str(HERE / "art"))
@@ -867,6 +873,8 @@ GUIDE = [
     "§l13 Dolls§r\n\nA Doll Charger spends power to look after Alice Dolls near it.\n\nNitori runs on FE: 100 a block, her own 10,000, and her battery.",
     "§l13 Nitori§r\n\nShe builds your Horizonmatica placement with blocks from the chest by her anchor.\n\nA Doll Charger beside her anchor is her home: she charges on it.",
     "§l13 Battery§r\n\nA charged Kappa Cell in Nitori's battery slot powers her.",
+    "§l13 Remote§r\nGive Nitori a Remote Receiver in her chip row, and a Camera Extension to see through her.\n\nUse the Remote Controller: walk, jump, mine and build as her. Sneak to let go.",
+    "§l13 Remote§r\n\nWithin 64 blocks. She mines up to ore, slowly, and builds from her row: 100 FE a block.\n\nThe mouse wheel picks the slot.",
     "§l14 Your heart§r\n\nIt sits in the Heart slot and never leaves you.\n\nIt holds Virtual Experience (the blue +N, 50,000 FE a level) and 5 Point Energy.\n\nNothing makes either yet.",
     "§l14 Your heart§r\n\nA kappa's holds 4 points, but 5M FE too. Our tools use 10% less and draw on it.\n\nSneak-click a cell or server with an empty hand to fill it.",
     "§l15 Vaults§r\nAfter Vault Hunters.\n\nUse a Vault Rock on a Vault Altar. It asks for four things: click them in, or drop them near it. Then power it with redstone for a Vault Crystal.",
@@ -950,6 +958,10 @@ shaped("kappa_wrench", ["I I", " G ", " I "], {"I": I, "G": "minecraft:green_dye
 # The Faith Shrine has no recipe for now (creative tab only).
 # The Building Gadget, crafted as in Building Gadgets 2.
 shaped("building_gadget", ["IRI", "DRD", "ILI"], {"I": I, "R": R, "D": "minecraft:diamond", "L": "minecraft:lapis_lazuli"})
+# Nitori's Remote Controller and the two parts for her extension row.
+shaped("remote_controller", [" E ", "ABA", "ARA"], {"E": "minecraft:ender_pearl", "A": f"{NS}:kappa_alloy", "B": "minecraft:stone_button", "R": R})
+shaped("remote_receiver", [" E ", "RAR", " A "], {"E": "minecraft:ender_pearl", "A": f"{NS}:kappa_alloy", "R": R})
+shaped("camera_extension", ["AGA", "RSR", "AAA"], {"A": f"{NS}:kappa_alloy", "G": "minecraft:glass_pane", "S": "minecraft:spyglass", "R": R})
 for _id, _name in (("gadget_menu", "Building Gadget menu"), ("gadget_range", "Building Gadget range"),
                    ("gadget_undo", "Building Gadget undo"), ("gadget_anchor", "Building Gadget anchor")):
     lang[f"key.{NS}.{_id}"] = _name

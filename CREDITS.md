@@ -32,6 +32,11 @@
   upstream's LICENSE and `recolour.py`).
 - The Faith Shrine's wireless energy network works as XNet's controller and energy channel (McJty,
   MIT, https://github.com/McJtyMods/XNet).
+- The Remote Controller's icon is PneumaticCraft: Repressurized's Remote (MineMaarten, desht and others,
+  GPL-3.0, https://github.com/TeamPneumatic/pnc-repressurized), the Remote Receiver's is Applied
+  Energistics 2's Wireless Receiver (AlgorithmX2 and the AE2 team, CC BY-NC-SA 3.0,
+  https://github.com/AppliedEnergistics/Applied-Energistics-2), and the Camera Extension's is Touhou
+  Little Maid's camera (CC BY-NC-SA 4.0), all unchanged (`art/remote/`).
 
 ## Screens
 
