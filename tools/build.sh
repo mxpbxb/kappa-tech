@@ -11,7 +11,7 @@ echo "== content"
 python3 -I "$P/gen_content.py" || exit 1
 echo "== tests"
 cd "$P/mod"
-CARGO_TARGET_DIR="$HOME/horizon-dev/te-sdk-target" cargo test --lib -j 4 2>&1 \
+cargo test --lib -j 6 2>&1 \
   | grep -E '^error|^warning|^ +--> src|^test |test result|could not compile|panicked' -A7 | cut -c1-220 | tail -150
 rc=${PIPESTATUS[0]}
 [ "$rc" = 0 ] || { echo "TESTS FAILED rc=$rc"; exit 1; }
@@ -19,5 +19,6 @@ echo "== check"
 "$T" horizon-mod check 2>&1 | tail -8
 echo "== build"
 "$T" horizon-mod build 2>&1 | tail -6
+[ "${PIPESTATUS[0]}" = 0 ] || { echo "BUILD FAILED"; exit 1; }
 mkdir -p "$P/release"
 cp target/horizon-mod/kappa_tech.hmod "$P/release/kappa_tech-$V.hmod" && ls -l "$P/release"
