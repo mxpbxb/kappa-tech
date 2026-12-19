@@ -473,30 +473,43 @@ def pipez_models(pipe, tex):
     write(oa / "models" / "item" / f"{pipe}.json", {"parent": f"{NS}:block/{pipe}_core"})
 
 
-# Each side's arm, and the plate of a pulling one, in pixels.
-PIPE_ARMS = {
-    "north": ([5, 5, 0, 11, 11, 5], [4, 4, 0, 12, 12, 1]), "south": ([5, 5, 11, 11, 11, 16], [4, 4, 15, 12, 12, 16]),
-    "west": ([0, 5, 5, 5, 11, 11], [0, 4, 4, 1, 12, 12]), "east": ([11, 5, 5, 16, 11, 11], [15, 4, 4, 16, 12, 12]),
-    "down": ([5, 0, 5, 11, 5, 11], [4, 0, 4, 12, 1, 12]), "up": ([5, 11, 5, 11, 16, 11], [4, 15, 4, 12, 16, 12]),
-}
+PIPE_ARMS = ("north", "south", "west", "east", "down", "up")
 
 
 def pipe_shapes(values):
-    """The middle and the arms of each state, for the outline, the collision and the clicks."""
+    """The boxes of each state, for the outline, the collision and the clicks: the 6 pixel middle
+    and arms, one box along each axis with an arm, and the 8 pixel plate of each pulling end. The
+    game wants every state listed, 3 to the 6th for a pipe that pulls; `write_block` packs them."""
     import itertools
-    px = lambda b: [v / 16 for v in b]  # noqa: E731
     out = {}
-    for combo in itertools.product(values, repeat=6):
-        boxes = [px([5, 5, 5, 11, 11, 11])]
-        for (arm, plate), v in zip(PIPE_ARMS.values(), combo):
-            boxes += [px(arm)] * (v != "false") + [px(plate)] * (v == "pulling")
-        out[",".join(combo)] = boxes
+    for ends in itertools.product(values, repeat=6):
+        boxes = []
+        for n, axis in enumerate((2, 0, 1)):
+            low, high = ends[2 * n], ends[2 * n + 1]
+            if low != "false" or high != "false":
+                box = [5, 5, 5, 11, 11, 11]
+                box[axis], box[axis + 3] = 0 if low != "false" else 5, 16 if high != "false" else 11
+                boxes.append(box)
+            for end, a, b in ((low, 0, 1), (high, 15, 16)):
+                if end == "pulling":
+                    plate = [4, 4, 4, 12, 12, 12]
+                    plate[axis], plate[axis + 3] = a, b
+                    boxes.append(plate)
+        out[",".join(ends)] = [[v / 16 for v in b] for b in boxes or [[5, 5, 5, 11, 11, 11]]]
     return {"properties": list(PIPE_ARMS), "values": out}
+
+
+def write_block(path, block):
+    """A block's file, its table of shapes on one line."""
+    shapes = block.pop("shapes")
+    write(path, {**block, "shapes": "SHAPES"})
+    packed = json.dumps(shapes, separators=(",", ":")).replace(".0,", ",").replace(".0]", "]")
+    path.write_text(path.read_text(encoding="utf-8").replace('"SHAPES"', packed), encoding="utf-8")
 
 
 for pipe, name in PIPES:
     values = ["false", "true", "pulling"] if pipe in ("kappa_energy_pipe", "kappa_item_pipe") else ["false", "true"]
-    write(od / "horizon" / "block" / f"{pipe}.json", {
+    write_block(od / "horizon" / "block" / f"{pipe}.json", {
         "template": "minecraft:iron_block",
         "properties": {"hardness": 0.5, "explosion_resistance": 3.0, "sounds": "minecraft:iron_block",
                        "requires_tool": False, "occludes": False},
