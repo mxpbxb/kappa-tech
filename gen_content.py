@@ -198,6 +198,75 @@ for cell, name, rarity in CELLS:
     write(od / "horizon" / "menu" / f"{cell}.json", {"slots": 1, "data_slots": 4})
     lang[f"block.{NS}.{cell}"] = lang[f"item.{NS}.{cell}"] = lang[f"container.{NS}.{cell}"] = name
 
+# ---- The Kappa Server: a rack of Kappa Cells, three blocks tall (art/server.py). Its lowest block
+# keeps the cells; the two over it are `kappa_server_upper`. Racks beside one another facing the
+# same way join: the walls between them go (`left`, `right`) and their power is one
+# (`mod/src/server.rs`). ----
+sys.path.insert(0, str(HERE / "art"))
+import server as server_art  # noqa: E402
+
+server_art.textures(HERE / "art" / "user" / "kappa_server_front.png", oa / "textures" / "block")
+SERVER_TEX = {"side": f"{NS}:block/kappa_casing_side", "below": f"{NS}:block/kappa_casing_bottom",
+              "above": f"{NS}:block/kappa_casing_top", "inside": "minecraft:block/quartz_block_side",
+              "glass": "minecraft:block/glass", "particle": f"{NS}:block/kappa_casing_side"}
+SERVER_PROPS = {"facing": {"type": "enum", "values": ["north", "south", "west", "east"]},
+                "left": {"type": "boolean"}, "right": {"type": "boolean"}}
+for block, props, default in (
+    ("kappa_server", SERVER_PROPS, {"facing": "north", "left": "false", "right": "false"}),
+    ("kappa_server_upper", {**SERVER_PROPS, "part": {"type": "enum", "values": ["middle", "top"]}},
+     {"facing": "north", "left": "false", "right": "false", "part": "middle"}),
+):
+    write(od / "horizon" / "block" / f"{block}.json", {
+        "template": "minecraft:iron_block",
+        "properties": {"hardness": 3.5, "explosion_resistance": 6.0, "sounds": "minecraft:iron_block",
+                       "requires_tool": False, "occludes": False},
+        "state_properties": props,
+        "default_state": default,
+        "shapes": {"default": [[0.0, 0.0, 0.0, 1.0, 1.0, 1.0]]},
+        "item": block == "kappa_server",
+        **({} if block == "kappa_server" else {"pick_item": f"{NS}:kappa_server"}),
+    })
+    lang[f"block.{NS}.{block}"] = "Kappa Server"
+for part in server_art.PARTS:
+    tex = {**SERVER_TEX, "front": f"{NS}:block/kappa_server_{part}"}
+    for name, els in (("core", server_art.core(part)), ("left", server_art.wall(True)), ("right", server_art.wall(False))):
+        write(oa / "models" / "block" / f"kappa_server_{part}_{name}.json",
+              {"parent": "minecraft:block/block", "textures": tex, "elements": els})
+
+
+def server_states(parts):
+    cases = []
+    for part, when in parts:
+        for f, y in (("north", 0), ("east", 90), ("south", 180), ("west", 270)):
+            turn = {"y": y} if y else {}
+            at = {"facing": f, **when}
+            cases.append({"when": at, "apply": {"model": f"{NS}:block/kappa_server_{part}_core", **turn}})
+            for side in ("left", "right"):
+                cases.append({"when": {**at, side: "false"}, "apply": {"model": f"{NS}:block/kappa_server_{part}_{side}", **turn}})
+    return {"multipart": cases}
+
+
+write(oa / "blockstates" / "kappa_server.json", server_states([("bottom", {})]))
+write(oa / "blockstates" / "kappa_server_upper.json", server_states([("middle", {"part": "middle"}), ("top", {"part": "top"})]))
+write(oa / "models" / "item" / "kappa_server.json", {
+    "parent": "minecraft:block/block",
+    "textures": {**SERVER_TEX, **{f"front_{p}": f"{NS}:block/kappa_server_{p}" for p in server_art.PARTS}},
+    "elements": server_art.item(),
+    "display": {"gui": {"rotation": [30, 225, 0], "scale": [0.32, 0.32, 0.32]},
+                "ground": {"translation": [0, 3, 0], "scale": [0.2, 0.2, 0.2]},
+                "fixed": {"scale": [0.33, 0.33, 0.33]},
+                "thirdperson_righthand": {"rotation": [75, 45, 0], "translation": [0, 2.5, 0], "scale": [0.25, 0.25, 0.25]},
+                "firstperson_righthand": {"rotation": [0, 135, 0], "scale": [0.25, 0.25, 0.25]},
+                "firstperson_lefthand": {"rotation": [0, 135, 0], "scale": [0.25, 0.25, 0.25]}},
+})
+write(oa / "items" / "kappa_server.json", {"model": {"type": "minecraft:model", "model": f"{NS}:item/kappa_server"}})
+write(od / "loot_table" / "blocks" / "kappa_server.json", {"type": "minecraft:block", "pools": [{
+    "rolls": 1, "conditions": [{"condition": "minecraft:survives_explosion"}],
+    "entries": [{"type": "minecraft:item", "name": f"{NS}:kappa_server"}]}]})
+write(od / "loot_table" / "blocks" / "kappa_server_upper.json", {"type": "minecraft:block", "pools": []})
+write(od / "horizon" / "menu" / "kappa_server.json", {"slots": 30, "data_slots": 15})
+lang[f"item.{NS}.kappa_server"] = lang[f"container.{NS}.kappa_server"] = "Kappa Server"
+
 # ---- Mekanism Generators' Solar and Wind Generators (MIT), in Kappa colours (art/generators.py).
 # The solar one is CyanideX's model; the wind one's tower is drawn by its block entity
 # (`mod/src/wind.rs`), and in hand is a small model of it built from the same parts. ----
@@ -347,18 +416,16 @@ for chest, name, slots, hardness, resistance, particle in CHESTS:
     write(od / "horizon" / "menu" / f"{chest}.json", {"slots": slots})
     lang[f"block.{NS}.{chest}"] = lang[f"item.{NS}.{chest}"] = lang[f"container.{NS}.{chest}"] = name
 
-# ---- Kappa pipes, after Pipez: six-way pipe blocks (chorus plant's PipeBlock), 6 pixels across.
+# ---- Kappa pipes, after Pipez: six-way pipe blocks, 6 pixels across. Each
+# side is `false` (no arm), `true` (an arm: to a pipe, or giving) or `pulling` (the arm with Pipez's
+# plate). What they join is found by what the block can do, not by a list.
 # What they pull from and where it goes is the code's (`mod/src/pipes.rs`). ----
-CONTAINERS = ["minecraft:chest", "minecraft:trapped_chest", "minecraft:barrel", "minecraft:furnace",
-              "minecraft:blast_furnace", "minecraft:smoker", "minecraft:hopper", "minecraft:dropper",
-              "minecraft:dispenser", "minecraft:brewing_stand", "minecraft:crafter", "#minecraft:shulker_boxes"]
-CONTAINERS += [f"{NS}:{c[0]}" for c in CHESTS]
 PIPES = [
-    ("kappa_energy_pipe", "Kappa Energy Pipe", [f"{NS}:{c[0]}" for c in CELLS] + [f"{NS}:{g[0]}" for g in GENERATORS] + [f"{NS}:kappa_boiler", f"{NS}:doll_charger", f"{NS}:moisture_turbine", f"{NS}:metallurgic_infuser"]),
-    ("kappa_item_pipe", "Kappa Item Pipe", [f"{NS}:kappa_extractor", f"{NS}:kappa_boiler", f"{NS}:metallurgic_infuser"] + CONTAINERS),
-    ("kappa_gas_pipe", "Kappa Gas Pipe", [f"{NS}:kappa_boiler", f"{NS}:moisture_turbine", "minecraft:furnace", "minecraft:blast_furnace", "minecraft:smoker"]),
+    ("kappa_energy_pipe", "Kappa Energy Pipe"),
+    ("kappa_item_pipe", "Kappa Item Pipe"),
+    ("kappa_gas_pipe", "Kappa Gas Pipe"),
     # The Kappa Terminal's network cable joins it to containers (`mod/src/terminal.rs`).
-    ("kappa_network_cable", "Kappa Network Cable", [f"{NS}:kappa_terminal", f"{NS}:metallurgic_infuser"] + CONTAINERS),
+    ("kappa_network_cable", "Kappa Network Cable"),
 ]
 # The pipes drawn with Pipez's models and textures (the cable keeps its own).
 PIPEZ = ("kappa_energy_pipe", "kappa_item_pipe", "kappa_gas_pipe", "kappa_network_cable")
@@ -406,13 +473,36 @@ def pipez_models(pipe, tex):
     write(oa / "models" / "item" / f"{pipe}.json", {"parent": f"{NS}:block/{pipe}_core"})
 
 
-for pipe, name, joins in PIPES:
-    write(od / "tags" / "block" / f"{pipe}_joins.json", {"replace": False, "values": joins})
+# Each side's arm, and the plate of a pulling one, in pixels.
+PIPE_ARMS = {
+    "north": ([5, 5, 0, 11, 11, 5], [4, 4, 0, 12, 12, 1]), "south": ([5, 5, 11, 11, 11, 16], [4, 4, 15, 12, 12, 16]),
+    "west": ([0, 5, 5, 5, 11, 11], [0, 4, 4, 1, 12, 12]), "east": ([11, 5, 5, 16, 11, 11], [15, 4, 4, 16, 12, 12]),
+    "down": ([5, 0, 5, 11, 5, 11], [4, 0, 4, 12, 1, 12]), "up": ([5, 11, 5, 11, 16, 11], [4, 15, 4, 12, 16, 12]),
+}
+
+
+def pipe_shapes(values):
+    """The middle and the arms of each state, for the outline, the collision and the clicks."""
+    import itertools
+    px = lambda b: [v / 16 for v in b]  # noqa: E731
+    out = {}
+    for combo in itertools.product(values, repeat=6):
+        boxes = [px([5, 5, 5, 11, 11, 11])]
+        for (arm, plate), v in zip(PIPE_ARMS.values(), combo):
+            boxes += [px(arm)] * (v != "false") + [px(plate)] * (v == "pulling")
+        out[",".join(combo)] = boxes
+    return {"properties": list(PIPE_ARMS), "values": out}
+
+
+for pipe, name in PIPES:
+    values = ["false", "true", "pulling"] if pipe in ("kappa_energy_pipe", "kappa_item_pipe") else ["false", "true"]
     write(od / "horizon" / "block" / f"{pipe}.json", {
-        "template": "minecraft:chorus_plant",
-        "connects_to": f"#{NS}:{pipe}_joins",
-        "thickness": 6,
-        "properties": {"hardness": 0.5, "explosion_resistance": 3.0, "sounds": "minecraft:iron_block"},
+        "template": "minecraft:iron_block",
+        "properties": {"hardness": 0.5, "explosion_resistance": 3.0, "sounds": "minecraft:iron_block",
+                       "requires_tool": False, "occludes": False},
+        "state_properties": {s: {"type": "enum", "values": values} for s in PIPE_ARMS},
+        "default_state": {s: "false" for s in PIPE_ARMS},
+        "shapes": pipe_shapes(values),
         "item": True,
     })
     tex = {"pipe": f"{NS}:block/{pipe}", "particle": f"{NS}:block/{pipe}"}
@@ -424,7 +514,14 @@ for pipe, name, joins in PIPES:
     write(oa / "items" / f"{pipe}.json", {"model": {"type": "minecraft:model", "model": f"{NS}:item/{pipe}"}})
     turns = {"north": {}, "east": {"y": 90}, "south": {"y": 180}, "west": {"y": 270}, "up": {"x": 270}, "down": {"x": 90}}
     write(oa / "blockstates" / f"{pipe}.json", {"multipart": [{"apply": {"model": f"{NS}:block/{pipe}_core"}}] + [
-        {"when": {side: "true"}, "apply": {"model": f"{NS}:block/{pipe}_side", **t}} for side, t in turns.items()]})
+        {"when": {side: v}, "apply": {"model": f"{NS}:block/{pipe}_{model}", **t}} for side, t in turns.items()
+        for v, model in (("true", "side"), ("pulling", "side"), ("pulling", "pull")) if v in values]})
+    if "pulling" in values:
+        plate = {f: {"uv": [0, 6, 1, 14], "texture": "#pipe", **({"rotation": 90} if f in ("up", "down") else {})}
+                 for f in ("east", "west", "up", "down")}
+        plate.update({f: {"uv": [8, 6, 16, 14], "texture": "#pipe"} for f in ("north", "south")})
+        write(oa / "models" / "block" / f"{pipe}_pull.json", {"parent": "minecraft:block/block", "textures": tex,
+              "elements": [{"from": [4, 4, 0], "to": [12, 12, 1], "shade": False, "faces": plate}]})
     write(od / "loot_table" / "blocks" / f"{pipe}.json", {"type": "minecraft:block", "pools": [{
         "rolls": 1, "conditions": [{"condition": "minecraft:survives_explosion"}],
         "entries": [{"type": "minecraft:item", "name": f"{NS}:{pipe}"}]}]})
@@ -434,8 +531,8 @@ for pipe, name, joins in PIPES:
 # Every block drops whatever breaks it (no requires_tool); these break faster with a pickaxe,
 # and faster the better the pickaxe, as vanilla's mining speed goes.
 write(out / "data" / "minecraft" / "tags" / "block" / "mineable" / "pickaxe.json",
-      {"replace": False, "values": [f"{NS}:{b[0]}" for b in BLOCKS] + [f"{NS}:doll_charger"] + [f"{NS}:{c[0]}" for c in CELLS]
-       + [f"{NS}:{g[0]}" for g in GENERATORS] + [f"{NS}:{p[0]}" for p in PIPES] + [f"{NS}:{c[0]}" for c in CHESTS]})
+      {"replace": False, "values": [f"{NS}:{b[0]}" for b in BLOCKS] + [f"{NS}:doll_charger", f"{NS}:kappa_server", f"{NS}:kappa_server_upper"] + [f"{NS}:{c[0]}" for c in CELLS]
+       + [f"{NS}:{g[0]}" for g in GENERATORS] + [f"{NS}:{p[0]}" for p in PIPES] + [f"{NS}:{c[0]}" for c in CHESTS] + [f"{NS}:faith_shrine"]})
 
 # The machines' screens (mod/src/screens.rs): one slot and their numbers, in 16-bit halves.
 for machine in ("kappa_extractor", "kappa_boiler", "moisture_turbine", "solar_generator", "wind_generator", "doll_charger"):
@@ -604,7 +701,7 @@ _bytes = altar_nbt()
 
 # The Kappa Guide: a written book that teaches the mod, crafted from a book and a Kappa Alloy.
 GUIDE = [
-    "§lKappa Guide§r\nNitori's notes.\n1 Alloys\n2 Fairy, 3 Boiler\n4 Turbine\n5 Sun and wind\n6 Cells\n7 Pipes, 8 Wrench\n9 Storage\n10 Gadget\nTie-ins:\n11 Faith, 12 Shrine\n13 Dolls\n14 Energies",
+    "§lKappa Guide§r\nNitori's notes.\n1 Alloys\n2 Fairy, 3 Boiler\n4 Turbine\n5 Sun and wind\n6 Cells, Server\n7 Pipes, 8 Wrench\n9 Storage\n10 Gadget\nTie-ins:\n11 Faith, 12 Shrine\n13 Dolls\n14 Energies",
     "§lFirst§r\n\nRight-click a machine with an empty hand for its screen. Hover the bars for numbers.\n\nAny tool mines Kappa blocks; a pickaxe is faster.\n\nGood luck, engineer!",
     "§l1 Alloys§r\n\nKappa Alloy: an iron ingot and a gold ingot, shapeless.\n\nUpgraded Kappa Alloy: Kappa Alloy and diamonds in a powered Metallurgic Infuser.",
     "§l1 Alloys§r\n\nGiga Kappa Alloy: four Upgraded Kappa Alloy, four gold blocks and a netherite ingot.\n\nThe better machines and cells need the better alloys.",
@@ -616,9 +713,11 @@ GUIDE = [
     "§l5 Sun and wind§r\n\nSolar: 20 FE a tick in sun under open sky.\n\nWind: 24 FE a tick at Y 24, up to 192 at Y 255, with open air above.\n\nBoth need Upgraded Kappa Alloy.",
     "§l6 Cells§r\n\nKappa Cells hold 6.4M, 25.6M and 102.4M FE, and keep it when broken.",
     "§l6 Charging§r\n\nA generator's, turbine's or Doll Charger's slot charges any item that holds FE, a cell too, from the machine's power.",
-    "§l7 Pipes§r\n\nEnergy, item and gas pipes join the blocks beside them.\n\nThey only pull from blocks you choose, and send it to every other block on the pipe.",
-    "§l7 Pipes§r\n\nThe item pipe needs Upgraded Kappa Alloy.\n\nPipe upgrades on a pulled block make it faster, up to 64 items a tick.",
-    "§l8 Wrench§r\nUse it on a block beside a pipe.\n1st: pipes pull\n2nd: disconnected\n3rd: normal again\n\nSparks or swirls: it's moving. Smoke: waiting.",
+    "§l6 Server§r\n\nA Kappa Server is a rack for 20 cells, 3 blocks tall. Their power is one store, and pipes reach it on any side.\n\nMore cells move more power.",
+    "§l6 Server§r\n\nSet racks side by side, facing the same way, and they join as one.\n\nEvery 5 racks add 10 more slots, on the fifth.\n\nThe arrows in its screen go from rack to rack.",
+    "§l7 Pipes§r\n\nEnergy, item and gas pipes join any block they can use.\n\nEvery end gives at first. Set one to pull with the wrench, and it feeds every giving end.",
+    "§l7 Pipes§r\n\nThe item pipe needs Upgraded Kappa Alloy.\n\nPipe upgrades go on a pulling end and make it faster, up to 64 items a tick.",
+    "§l8 Wrench§r\nUse it on a pipe's end to change it:\nPlain arm: giving\nWide plate: pulling\nNo arm: disconnected\n\nSparks or swirls: it's moving. Smoke: waiting.",
     "§l9 Storage§r\n\nChest upgrades turn a chest into iron, gold, diamond, obsidian and netherite chests, items kept.",
     "§l9 Terminal§r\n\nA Kappa Terminal shows every container its Network Cables reach as one store.\n\nSearch it (@mod too), and craft from it.",
     "§l10 Gadget§r\nThe Building Gadget, from Building Gadgets.\n\nSneak + right-click a block to pick it. Right-click to build it, up to 32 blocks away.",
@@ -744,6 +843,8 @@ UA, GA, RB = f"{NS}:upgraded_kappa_alloy", f"{NS}:giga_kappa_alloy", "minecraft:
 shaped("giga_kappa_alloy", ["GUG", "UNU", "GUG"], {"G": "minecraft:gold_block", "U": UA, "N": "minecraft:netherite_ingot"})
 shaped("upgraded_kappa_cell", ["URU", "RCR", "URU"], {"U": UA, "R": RB, "C": f"{NS}:kappa_cell"})
 shaped("giga_kappa_cell", ["GRG", "RCR", "GRG"], {"G": GA, "R": RB, "C": f"{NS}:upgraded_kappa_cell"})
+# The Kappa Server: quartz inside, a glass front, round a Kappa Cell.
+shaped("kappa_server", ["QGQ", "UCU", "QGQ"], {"Q": "minecraft:quartz_block", "G": "minecraft:glass", "U": UA, "C": f"{NS}:kappa_cell"})
 shaped("solar_generator", ["DDD", "UBU", "URU"], {"D": "minecraft:daylight_detector", "U": UA, "B": "minecraft:diamond_block", "R": RB})
 shaped("wind_generator", [" U ", "UNU", "BRB"], {"U": UA, "N": "minecraft:netherite_ingot", "B": "minecraft:iron_block", "R": RB})
 shaped("doll_charger", ["GAG", "IRI", "III"], {"G": "minecraft:gold_ingot", "A": "minecraft:golden_apple", "I": I, "R": R})
@@ -771,7 +872,7 @@ rust.append("];")
 
 write(od / "horizon" / "creative_tab" / "kappa_tech.json", {
     "title": "Kappa Tech", "icon": f"{NS}:kappa_boiler",
-    "items": [f"{NS}:{b[0]}" for b in BLOCKS] + [f"{NS}:doll_charger"] + [f"{NS}:{c[0]}" for c in CELLS]
+    "items": [f"{NS}:{b[0]}" for b in BLOCKS] + [f"{NS}:doll_charger"] + [f"{NS}:{c[0]}" for c in CELLS] + [f"{NS}:kappa_server"]
              + [f"{NS}:{g[0]}" for g in GENERATORS] + [f"{NS}:{p[0]}" for p in PIPES]
              + [f"{NS}:{c[0]}" for c in CHESTS] + [f"{NS}:faith_shrine"] + [f"{NS}:{i[0]}" for i in ITEMS],
 })
