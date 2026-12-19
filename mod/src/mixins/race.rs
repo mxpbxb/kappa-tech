@@ -1,4 +1,4 @@
-/// Tells Kappa Tech the race tags of the character the ticked player plays, for their heart.
+// Tells Kappa Tech the race tags of the character the ticked player plays, for their heart.
 fn race(game: &mut crate::game::Game<'_>) {
     if game.remote.is_some() {
         return;

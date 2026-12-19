@@ -917,6 +917,10 @@ impl mod_api::Hooks for Mod {
         Flow::Continue
     }
 
+    /// Nothing to do here, but the game only ticks players for mods that listen, and the race
+    /// hook (`mixins/race.rs`) is on that tick.
+    fn player_tick_post(&self, _: HostSide<'_>, _: &mut mod_api::PlayerTickPostEvent) {}
+
     /// No heart is ever on the ground: it stays with its player.
     fn entity_join_level(&self, host: &mut dyn ServerHost, event: &mut mod_api::EntityJoinLevelEvent<'_>) -> Flow {
         if event.kind == "minecraft:item" && hearts::strays(host, host.entity(event.entity)) {
