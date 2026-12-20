@@ -31,7 +31,7 @@ struct Line {
 }
 
 static LIST: LazyLock<Vec<Line>> = LazyLock::new(|| {
-    include_str!("altar.txt")
+    include_str!("../../data/kappa_tech/vault/altar.txt")
         .lines()
         .filter_map(|l| {
             let mut f = l.split('\t');

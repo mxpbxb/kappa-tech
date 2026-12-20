@@ -1,6 +1,6 @@
 id = "kappa_tech"
 name = "Kappa Tech Beta"
-version = "0.13.0"
+version = "0.13.1"
 description = "Touhou power and storage (beta): fairy-powered Kappa machines, Kappa Cells in three tiers, Solar and Wind Generators and a Metallurgic Infuser after Mekanism, Pipez's pipes, wrench and upgrades, Iron Chests' iron to netherite chests upgraded in place, a Kappa Terminal that searches, sorts and crafts from every chest its cables reach, with JEI. One-use vaults after Vault Hunters, a soulbound heart named for who you are, and a Faith Shrine that gathers Faith Energy (☆E)."
 license = "MIT AND GPL-3.0-only"
 authors = ["mxpbxb"]
@@ -48,7 +48,7 @@ target = "horizon_client::game::magic::Game::magic_cost_error"
 helper = "src/mixins/magic_cost.rs"
 bindings = [
     { name = "game", ty = "&crate::game::Game<'_>", value = "&*self" },
-    { name = "cost", ty = "horizon_client::magic::Cost", value = "spell.price()" },
+    { name = "spell", ty = "&horizon_client::magic::Spell", value = "spell" },
 ]
 
 [[native.mixin]]

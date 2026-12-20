@@ -551,6 +551,8 @@ for pipe, name in PIPES:
 # it by tools/vault_art.py, the rooms and loot by tools/vault_data.py): its altar, crystal, portal,
 # chests and stones. What they do is in `mod/src/vault/`. ----
 VAULT_ART = HERE / "art" / "vault"
+# Read by the code with include_bytes!: the packager leaves anything but Rust and TOML out of src/.
+shutil.copytree(VAULT_ART / "world", od / "vault", dirs_exist_ok=True)
 (oa / "textures" / "block" / "vault").mkdir(parents=True, exist_ok=True)
 (oa / "textures" / "item").mkdir(parents=True, exist_ok=True)
 for f in sorted(VAULT_ART.glob("*.png*")):
