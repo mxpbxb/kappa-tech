@@ -802,9 +802,11 @@ impl mod_api::Hooks for Mod {
         // The Kappa Server: its cells in the lowest block, its power on every side of all three.
         let server_type = r.block_entity_type("kappa_server").blocks(&[server::SERVER]).build();
         let _ = r.block_entity_part(&server_type, server::ServerPart);
+        // The lowest block has its part from its block entity: a second is refused as the game starts.
+        let upper = r.block_key(server::UPPER);
+        r.block_part(upper, server::ServerPart);
         for id in [server::SERVER, server::UPPER] {
             let block = r.block_key(id);
-            r.block_part(block.clone(), server::ServerPart);
             r.block_capability(&mod_api::ENERGY, &block, |host, side, _, _| {
                 server::ServerEnergy::new(host, side.level, side.pos).map(|h| Box::new(h) as Box<dyn mod_api::EnergyHandler>)
             });
@@ -1081,6 +1083,15 @@ impl mod_api::Hooks for Mod {
 
 #[cfg(test)]
 mod tests {
+    /// The game refuses to start when a part is attached to one block twice.
+    #[test]
+    fn the_game_accepts_every_registration() {
+        let schema = mod_api::__private::RuleSchema { category: &|_| true, position: &|_| None, rule_count: 0 };
+        let mods = [mod_api::ModEntry::new("kappa_tech", super::hooks())];
+        let refused = mod_api::__private::install_parts(&mods, &schema, |_| true).err();
+        assert!(refused.is_none(), "{}", refused.unwrap_or_default().join("\n"));
+    }
+
     /// Each recipe's own type is one the clients are sent, and none is the made-up
     /// `minecraft:crafting` that emptied JEI in 0.4.0.
     #[test]
