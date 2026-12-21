@@ -573,6 +573,10 @@ ITEMS = [
     ("bloom_nectar", "Bloom Nectar", 64, "rare"),
     ("kappa_wrench", "Kappa Wrench", 1, "common"),
     ("building_gadget", "Building Gadget", 1, "uncommon"),
+    # Nitori's PE Generators, for her slots (Alice Dolls fills and spends them): one look, three kinds.
+    ("pe_generator_recharge", "PE Generator", 1, "uncommon"),
+    ("pe_generator_balanced", "PE Generator", 1, "uncommon"),
+    ("pe_generator_capacity", "PE Generator", 1, "uncommon"),
     ("kappa_guide", "Kappa Guide", 1, "uncommon"),
     # Alice Dolls' Nitori answers these (its remote.rs); the textures are in art/remote/.
     ("remote_controller", "Remote Controller", 1, "uncommon"),
@@ -596,7 +600,9 @@ ITEMS = [
 UPGRADE_TEXTURES = {"wood_to_iron_chest_upgrade": "wood_iron_upgrade", "iron_to_gold_chest_upgrade": "iron_gold_upgrade",
                     "gold_to_diamond_chest_upgrade": "gold_diamond_upgrade",
                     "diamond_to_obsidian_chest_upgrade": "diamond_obsidian_upgrade",
-                    "netherite_chest_upgrade": "diamond_netherite_upgrade"}
+                    "netherite_chest_upgrade": "diamond_netherite_upgrade",
+                    "pe_generator_recharge": "pe_generator", "pe_generator_balanced": "pe_generator",
+                    "pe_generator_capacity": "pe_generator"}
 for item, name, stack, rarity in ITEMS:
     write(od / "horizon" / "item" / f"{item}.json", {
         "template": "minecraft:paper", "max_stack_size": stack, "rarity": rarity,
@@ -606,7 +612,9 @@ for item, name, stack, rarity in ITEMS:
     texture = UPGRADE_TEXTURES.get(item, item)
     write(oa / "models" / "item" / f"{item}.json", {"parent": "minecraft:item/generated", "textures": {"layer0": f"{NS}:item/{texture}"}})
     lang[f"item.{NS}.{item}"] = name
-for part in ("remote_controller", "remote_receiver", "camera_extension"):
+# The PE Generator's icon (art/pe_generator.py): a Kappa Cell's face in the point item's blues, with
+# Arcadian Dream's power item inside.
+for part in ("remote_controller", "remote_receiver", "camera_extension", "pe_generator"):
     shutil.copyfile(HERE / "art" / "remote" / f"{part}.png", oa / "textures" / "item" / f"{part}.png")
 
 # ---- The Fairy Jar set down: a glass jar whose block entity draws its fairies ----
@@ -774,11 +782,12 @@ GUIDE = [
     "§l13 Dolls§r\n\nA Doll Charger spends power to look after Alice Dolls near it.\n\nNitori runs on FE: 100 a block, her own 10,000, and her battery.",
     "§l13 Nitori§r\n\nShe builds your Horizonmatica placement with blocks from the chest by her anchor.\n\nA Doll Charger beside her anchor is her home: she charges on it.",
     "§l13 Battery§r\n\nA charged Kappa Cell in Nitori's battery slot powers her.",
-    "§l13 Remote§r\nGive Nitori a Remote Receiver in her chip row, and a Camera Extension to see through her.\n\nUse the Remote Controller: walk, jump, mine and build as her. Sneak to let go.",
+    "§l13 Remote§r\nGive Nitori a Remote Receiver in her chip row, and a Camera Extension to watch her from behind.\n\nUse the Remote Controller: walk, jump, mine and build as her. Sneak to let go.",
     "§l13 Remote§r\n\nWithin 64 blocks. She mines up to ore, slowly, and builds from her row: 100 FE a block.\n\nThe mouse wheel picks the slot.",
+    "§l13 Flight§r\nJump twice to fly as her: 2 FE a tick.\n\nA PE Generator in her slots flies her for free: she fills it once from point items in her inventory, then it makes its own. A point lasts 20 seconds aloft.",
     "§l14 Your heart§r\n\nIt sits in the Heart slot and never leaves you.\n\nIt holds Virtual Experience (VEXP, the blue +N) and 5 Point Energy.",
     "§l14 VEXP§r\nA VEXP Converter makes a level from 500,000 FE, or a max point and a power item. Its Heart button sends them to you.\n\nBrooms, spells and spell cards spend VEXP first. A gap takes 1 to halve what it does to you.",
-    "§l14 Your heart§r\n\nA kappa's holds 4 points, but 5M FE too. Our tools use 10% less and draw on it.\n\nSneak-click a cell or server with an empty hand to fill it.",
+    "§l14 Your heart§r\n\nA kappa's holds 4 points, but 5M FE too. Our tools use 10% less and draw on it. A Nitori Doll on your back: 5% less.\n\nSneak-click a cell or server with an empty hand to fill it.",
 ]
 
 def page_text(page):
@@ -889,6 +898,9 @@ shaped("giga_kappa_cell", ["GRG", "RCR", "GRG"], {"G": GA, "R": RB, "C": f"{NS}:
 shaped("kappa_server", ["QGQ", "UCU", "QGQ"], {"Q": "minecraft:quartz_block", "G": "minecraft:glass", "U": UA, "C": f"{NS}:kappa_cell"})
 shaped("solar_generator", ["DDD", "UBU", "URU"], {"D": "minecraft:daylight_detector", "U": UA, "B": "minecraft:diamond_block", "R": RB})
 shaped("wind_generator", [" U ", "UNU", "BRB"], {"U": UA, "N": "minecraft:netherite_ingot", "B": "minecraft:iron_block", "R": RB})
+# PE Generators: point items and power items round a Kappa Cell, and what sets the kind.
+for _kind, _x in (("recharge", "minecraft:redstone_block"), ("balanced", "minecraft:gold_block"), ("capacity", "minecraft:diamond_block")):
+    shaped(f"pe_generator_{_kind}", ["PXP", "WCW", "PXP"], {"P": "thkaguyamod:point_item", "X": _x, "W": "arcadiandream:power_item", "C": f"{NS}:kappa_cell"})
 shaped("doll_charger", ["GAG", "IRI", "III"], {"G": "minecraft:gold_ingot", "A": "minecraft:golden_apple", "I": I, "R": R})
 
 
