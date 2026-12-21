@@ -20,11 +20,6 @@ A Touhou power and storage mod for [Horizon](https://playhorizon.dev): Kappa mac
 - **Building Gadget**, ported from Building Gadgets 2 and recoloured Kappa teal. Sneak + right-click a block to pick it, right-click to build it up to 32 blocks away: Build to Me, Grid, Horizontal Row, Horizontal Wall, Stairs, Surface, Vertical Column and Vertical Wall, range 1 to 15. Each block takes one from your inventory and 50 FE from the gadget (500,000 FE, filled by any charger). G opens its menu (modes, range, place on top, fuzzy), R steps the range, U undoes the last of 10 builds, H anchors what is shown. A ghost shows what it will build.
   - Its crafting grid crafts from the store, and the recipe book and JEI's "+" fill the grid from it.
 
-- **Vaults**, after [Vault Hunters](https://vaulthunters.gg) (Iskall85's, used with permission).
-  - A Vault Rock (a rare ore deep in the overworld, or crafted) on a **Vault Altar** asks for four things. Give them, then a redstone signal, and it becomes a **Vault Crystal**.
-  - The crystal, used on a frame of blackstone or vault stone, opens one vault, once: a dimension of its own, built from Vault Hunters' own rooms in one of 14 themes and deleted when everyone has left. Friends have a minute to follow.
-  - You have 25 minutes. Light three obelisks, beat the guardian they wake, and loot its crate. The portal in the first room goes home at any time. Each vault may roll up to three modifiers, and they get harder as you win.
-  - Run out of time or die and your things stay behind: a Vault Rock on a Vault Altar brings them back.
 - **Kappa Guide.** A book and a Kappa Alloy craft a written guide to all of the above.
 - **Screens.** Every machine opens a Mekanism-style screen with an empty hand: its power, steam, heat and work, with a slot (what it works on, or an item to charge). They're drawn with [Horizon GUI Kit](https://github.com/mxpbxb/horizon-gui-kit).
 
@@ -43,6 +38,6 @@ A Touhou power and storage mod for [Horizon](https://playhorizon.dev): Kappa mac
 
 ## Licence and credits
 
-The code is MIT (`LICENSE`). The Iron Chests textures in `art/ironchest/` are GPL-3.0 (`LICENSE-GPL-3.0`). See `CREDITS.md` for the other art: Vault Hunters' rooms, blocks and chests (Iskall85 and the Vault Hunters team, used with permission), Pipez's pipes, wrench and upgrades (henkelmax, used with permission), Botania's Daybloom and mana bottle (Vazkii, Botania License), Mekanism's Chargepad and Mekanism Generators' Solar and Wind Generators (MIT), the Touhou Items star, block textures and Touhou Mobs fairies, used with their creators' permission, and Touhou Little Maid's shrine model (CC BY-NC-SA 4.0).
+The code is MIT (`LICENSE`). The Iron Chests textures in `art/ironchest/` are GPL-3.0 (`LICENSE-GPL-3.0`). See `CREDITS.md` for the other art: Vault Hunters' Giant's Heart texture (Iskall85 and the Vault Hunters team, used with permission), Pipez's pipes, wrench and upgrades (henkelmax, used with permission), Botania's Daybloom and mana bottle (Vazkii, Botania License), Mekanism's Chargepad and Mekanism Generators' Solar and Wind Generators (MIT), the Touhou Items star, block textures and Touhou Mobs fairies, used with their creators' permission, and Touhou Little Maid's shrine model (CC BY-NC-SA 4.0).
 
 Touhou Project is by ZUN; this is a non-commercial fan work.

@@ -547,120 +547,13 @@ for pipe, name in PIPES:
 
 # Every block drops whatever breaks it (no requires_tool); these break faster with a pickaxe,
 # and faster the better the pickaxe, as vanilla's mining speed goes.
-# ---- The Vault, after Vault Hunters (Iskall85's, used with permission; art/vault/ is taken from
-# it by tools/vault_art.py, the rooms and loot by tools/vault_data.py): its altar, crystal, portal,
-# chests and stones. What they do is in `mod/src/vault/`. ----
-VAULT_ART = HERE / "art" / "vault"
-# Read by the code with include_bytes!: the packager leaves anything but Rust and TOML out of src/.
-shutil.copytree(VAULT_ART / "world", od / "vault", dirs_exist_ok=True)
-(oa / "textures" / "block" / "vault").mkdir(parents=True, exist_ok=True)
+# The heart's texture is Vault Hunters' Giant's Heart (Iskall85's, used with permission).
 (oa / "textures" / "item").mkdir(parents=True, exist_ok=True)
-for f in sorted(VAULT_ART.glob("*.png*")):
-    at = "item" if f.name.split(".")[0] in ("vault_crystal", "vault_rock", "heart") else "block/vault"
-    shutil.copyfile(f, oa / "textures" / at / f.name)
-
-
-def vault_model(name):
-    return json.loads((VAULT_ART / f"{name}.json").read_text())
-
-
-def cube(texture):
-    return {"parent": "minecraft:block/cube_all", "textures": {"all": f"{NS}:block/vault/{texture}"}}
-
-
-VAULT_STONES = [
-    ("vault_stone", "Vault Stone"),
-    ("vault_cobblestone", "Vault Cobblestone"),
-    ("polished_vault_stone", "Polished Vault Stone"),
-    ("chiseled_vault_stone", "Chiseled Vault Stone"),
-    ("vault_stone_bricks", "Vault Stone Bricks"),
-]
-VAULT_CHESTS = [
-    ("wooden_vault_chest", "Wooden Vault Chest", "minecraft:oak_planks"),
-    ("gilded_vault_chest", "Gilded Vault Chest", "minecraft:deepslate"),
-    ("living_vault_chest", "Living Vault Chest", "minecraft:oak_planks"),
-    ("ornate_vault_chest", "Ornate Vault Chest", "minecraft:deepslate"),
-]
-FULL = {"default": [[0.0, 0.0, 0.0, 1.0, 1.0, 1.0]]}
-
-
-def vault_block(block, name, spec, models, states, drops=None, item_model=None, menu=0):
-    """A block's files: `models` by file name, `states` its blockstates' variants."""
-    write(od / "horizon" / "block" / f"{block}.json", {"item": True, **spec})
-    for m, model in models.items():
-        write(oa / "models" / "block" / f"{m}.json", model)
-    write(oa / "models" / "item" / f"{block}.json", item_model or {"parent": f"{NS}:block/{block}"})
-    write(oa / "items" / f"{block}.json", {"model": {"type": "minecraft:model", "model": f"{NS}:item/{block}"}})
-    write(oa / "blockstates" / f"{block}.json", {"variants": states})
-    if drops:
-        write(od / "loot_table" / "blocks" / f"{block}.json", {"type": "minecraft:block", "pools": [{
-            "rolls": 1, "conditions": [{"condition": "minecraft:survives_explosion"}],
-            "entries": [{"type": "minecraft:item", "name": f"{NS}:{drops}"}]}]})
-    else:
-        write(od / "loot_table" / "blocks" / f"{block}.json", {"type": "minecraft:block", "pools": []})
-    lang[f"block.{NS}.{block}"] = lang[f"item.{NS}.{block}"] = name
-    if menu:
-        write(od / "horizon" / "menu" / f"{block}.json", {"slots": menu})
-        lang[f"container.{NS}.{block}"] = name
-
-
-def stone(hardness, resistance, **more):
-    return {"hardness": hardness, "explosion_resistance": resistance, "sounds": "minecraft:stone", **more}
-
-
-for block, name in VAULT_STONES:
-    vault_block(block, name, {"template": "minecraft:stone", "properties": stone(1.5, 6.0, requires_tool=True)},
-                {block: cube(block)}, {"": {"model": f"{NS}:block/{block}"}}, drops=block)
-vault_block("vault_rock_ore", "Vault Rock Ore", {"template": "minecraft:stone", "properties": stone(3.0, 3.0, requires_tool=True)},
-            {"vault_rock_ore": cube("vault_rock_ore")}, {"": {"model": f"{NS}:block/vault_rock_ore"}}, drops="vault_rock")
-vault_block("vault_altar", "Vault Altar", {
-    "template": "minecraft:iron_block", "shapes": FULL, "collision_shapes": FULL,
-    "properties": stone(3.0, 1200.0, requires_tool=False, light=7)},
-    {"vault_altar": vault_model("vault_altar")}, {"": {"model": f"{NS}:block/vault_altar"}}, drops="vault_altar")
-# A pane of the portal's texture across its frame; nothing breaks it but its vault closing.
-PANE = {"parent": "minecraft:block/block", "textures": {"portal": f"{NS}:block/vault/vault_portal", "particle": f"{NS}:block/vault/vault_portal"},
-        "elements": [{"from": [0, 0, 6], "to": [16, 16, 10], "faces": {f: {"uv": [0, 0, 16, 16], "texture": "#portal"} for f in ("north", "south")}}]}
-vault_block("vault_portal", "Vault Portal", {
-    "template": "minecraft:glass", "item": False,
-    "state_properties": {"axis": {"type": "enum", "values": ["x", "z"]}}, "default_state": {"axis": "x"},
-    "properties": {"hardness": -1.0, "explosion_resistance": 3600000.0, "sounds": "minecraft:glass", "light": 11},
-    "shapes": {"properties": ["axis"], "values": {"x": [[0.0, 0.0, 6 / 16, 1.0, 1.0, 10 / 16]], "z": [[6 / 16, 0.0, 0.0, 10 / 16, 1.0, 1.0]]}},
-    "collision_shapes": {"default": []}},
-    {"vault_portal": PANE}, {"axis=x": {"model": f"{NS}:block/vault_portal"}, "axis=z": {"model": f"{NS}:block/vault_portal", "y": 90}},
-    item_model={"parent": f"{NS}:block/vault_portal"})
-vault_block("vault_obelisk", "Vault Obelisk", {
-    "template": "minecraft:iron_block", "shapes": FULL, "collision_shapes": FULL,
-    "state_properties": {"lit": {"type": "boolean"}}, "default_state": {"lit": "false"},
-    "properties": {"hardness": -1.0, "explosion_resistance": 3600000.0, "sounds": "minecraft:stone", "light": 9}},
-    {"vault_obelisk": vault_model("vault_obelisk"), "vault_obelisk_lit": vault_model("vault_obelisk_lit")},
-    {"lit=false": {"model": f"{NS}:block/vault_obelisk"}, "lit=true": {"model": f"{NS}:block/vault_obelisk_lit"}})
-for block, name, particle in VAULT_CHESTS:
-    vault_block(block, name, {
-        "template": "minecraft:stonecutter", "shapes": CHEST_SHAPE, "collision_shapes": CHEST_SHAPE,
-        "state_properties": {"opened": {"type": "boolean"}}, "default_state": {"opened": "false"},
-        "properties": {"hardness": 2.5, "explosion_resistance": 2.5, "sounds": "minecraft:oak_planks" if particle.endswith("planks") else "minecraft:deepslate",
-                       "requires_tool": False, "light": 4}},
-        {block: vault_model(block)},
-        # The chest's model is built facing south, as its entity model is.
-        {f"facing={f},opened={o}": {"model": f"{NS}:block/{block}", **({"y": y} if y else {})}
-         for f, y in (("south", 0), ("west", 90), ("north", 180), ("east", 270)) for o in ("false", "true")}, menu=27)
-vault_block("vault_crate", "Vault Crate", {
-    "template": "minecraft:iron_block", "properties": {"hardness": 2.5, "explosion_resistance": 1200.0, "sounds": "minecraft:oak_planks", "requires_tool": False, "light": 9}},
-    {"vault_crate": cube("vault_crate")}, {"": {"model": f"{NS}:block/vault_crate"}}, menu=27)
-VAULT_BLOCKS = [b for b, _ in VAULT_STONES] + ["vault_rock_ore", "vault_altar", "vault_obelisk"] + [c[0] for c in VAULT_CHESTS] + ["vault_crate"]
-# Vault Rock Ore in the stone of the overworld, a little of it, as Vault Hunters has it.
-write(od / "worldgen" / "configured_feature" / "vault_rock_ore.json", {"type": "minecraft:ore", "config": {
-    "size": 4, "discard_chance_on_air_exposure": 0.0, "targets": [
-        {"target": {"predicate_type": "minecraft:tag_match", "tag": t}, "state": {"Name": f"{NS}:vault_rock_ore"}}
-        for t in ("minecraft:stone_ore_replaceables", "minecraft:deepslate_ore_replaceables")]}})
-write(od / "worldgen" / "placed_feature" / "vault_rock_ore.json", {"feature": f"{NS}:vault_rock_ore", "placement": [
-    {"type": "minecraft:count", "count": 3}, {"type": "minecraft:in_square"},
-    {"type": "minecraft:height_range", "height": {"type": "minecraft:uniform", "min_inclusive": {"above_bottom": 8}, "max_inclusive": {"absolute": 32}}},
-    {"type": "minecraft:biome"}]})
+shutil.copyfile(HERE / "art" / "heart" / "heart.png", oa / "textures" / "item" / "heart.png")
 
 write(out / "data" / "minecraft" / "tags" / "block" / "mineable" / "pickaxe.json",
       {"replace": False, "values": [f"{NS}:{b[0]}" for b in BLOCKS] + [f"{NS}:doll_charger", f"{NS}:kappa_server", f"{NS}:kappa_server_upper"] + [f"{NS}:{c[0]}" for c in CELLS]
-       + [f"{NS}:{g[0]}" for g in GENERATORS] + [f"{NS}:{p[0]}" for p in PIPES] + [f"{NS}:{c[0]}" for c in CHESTS] + [f"{NS}:faith_shrine"] + [f"{NS}:{b}" for b in VAULT_BLOCKS]})
+       + [f"{NS}:{g[0]}" for g in GENERATORS] + [f"{NS}:{p[0]}" for p in PIPES] + [f"{NS}:{c[0]}" for c in CHESTS] + [f"{NS}:faith_shrine"]})
 
 # The machines' screens (mod/src/screens.rs): one slot and their numbers, in 16-bit halves.
 for machine in ("kappa_extractor", "kappa_boiler", "moisture_turbine", "solar_generator", "wind_generator", "doll_charger"):
@@ -670,8 +563,6 @@ for machine in ("kappa_extractor", "kappa_boiler", "moisture_turbine", "solar_ge
 ITEMS = [
     # Vault Hunters' Giant's Heart: everyone's own, in Curios' Heart slot (mod/src/hearts.rs).
     ("heart", "Heart", 1, "epic"),
-    ("vault_rock", "Vault Rock", 64, "uncommon"),
-    ("vault_crystal", "Vault Crystal", 1, "epic"),
     ("fairy_jar", "Fairy Jar", 16, "common"),
     ("jar_of_fairy", "Jar of Fairies", 1, "uncommon"),
     ("gensokyo_bloom", "Gensokyo Bloom", 64, "rare"),
@@ -839,7 +730,7 @@ _bytes = altar_nbt()
 
 # The Kappa Guide: a written book that teaches the mod, crafted from a book and a Kappa Alloy.
 GUIDE = [
-    "§lKappa Guide§r\nNitori's notes.\n1 Alloys\n2 Fairy, 3 Boiler\n4 Turbine, 5 Sun\n6 Cells, Server\n7 Pipes, 8 Wrench\n9 Storage\n10 Gadget\nTie-ins:\n11 Faith, 12 Shrine\n13 Dolls\n14 Heart\n15 Vaults",
+    "§lKappa Guide§r\nNitori's notes.\n1 Alloys\n2 Fairy, 3 Boiler\n4 Turbine, 5 Sun\n6 Cells, Server\n7 Pipes, 8 Wrench\n9 Storage\n10 Gadget\nTie-ins:\n11 Faith, 12 Shrine\n13 Dolls\n14 Heart",
     "§lFirst§r\n\nRight-click a machine with an empty hand for its screen. Hover the bars for numbers.\n\nAny tool mines Kappa blocks; a pickaxe is faster.\n\nGood luck, engineer!",
     "§l1 Alloys§r\n\nKappa Alloy: an iron ingot and a gold ingot, shapeless.\n\nUpgraded Kappa Alloy: Kappa Alloy and diamonds in a powered Metallurgic Infuser.",
     "§l1 Alloys§r\n\nGiga Kappa Alloy: four Upgraded Kappa Alloy, four gold blocks and a netherite ingot.\n\nThe better machines and cells need the better alloys.",
@@ -884,10 +775,6 @@ GUIDE = [
     "§l14 Your heart§r\n\nIt sits in the Heart slot and never leaves you.\n\nIt holds Virtual Experience (VEXP, the blue +N) and 5 Point Energy.",
     "§l14 VEXP§r\nA VEXP Converter makes a level from 500,000 FE, or a max point and a power item. Its Heart button sends them to you.\n\nBrooms, spells and spell cards spend VEXP first. A gap takes 1 to halve what it does to you.",
     "§l14 Your heart§r\n\nA kappa's holds 4 points, but 5M FE too. Our tools use 10% less and draw on it.\n\nSneak-click a cell or server with an empty hand to fill it.",
-    "§l15 Vaults§r\nAfter Vault Hunters.\n\nUse a Vault Rock on a Vault Altar. It asks for four things: click them in, or drop them near it. Then power it with redstone for a Vault Crystal.",
-    "§l15 Vaults§r\n\nBuild a frame, 2x3 inside or more, of blackstone or vault stone. Use the crystal on it.\n\nOne crystal is one vault. Friends have a minute to follow you in.",
-    "§l15 Vaults§r\n\n25 minutes, from when you leave the first room. Light 3 obelisks, beat the boss and loot its crate.\n\nThe first room's portal takes you home any time.",
-    "§l15 Vaults§r\n\nDie or run out of time and your things stay behind. A Vault Rock used on an altar brings them back.\n\nEach vault won makes the next one harder.",
 ]
 
 def page_text(page):
@@ -1000,14 +887,6 @@ shaped("solar_generator", ["DDD", "UBU", "URU"], {"D": "minecraft:daylight_detec
 shaped("wind_generator", [" U ", "UNU", "BRB"], {"U": UA, "N": "minecraft:netherite_ingot", "B": "minecraft:iron_block", "R": RB})
 shaped("doll_charger", ["GAG", "IRI", "III"], {"G": "minecraft:gold_ingot", "A": "minecraft:golden_apple", "I": I, "R": R})
 
-# The Vault's: its altar as Vault Hunters' recipe with Kappa Alloy for its chromatic iron, a way to a
-# Vault Rock where the world was made before its ore, and its stones' cuts.
-shaped("vault_altar", ["ADA", "OSO", "SSS"], {"A": f"{NS}:kappa_alloy", "D": "minecraft:diamond", "O": "minecraft:obsidian", "S": "minecraft:stone_bricks"})
-shaped("vault_rock", [" O ", "ODO", " O "], {"O": "minecraft:obsidian", "D": "minecraft:diamond"})
-for cut in ("polished_vault_stone", "chiseled_vault_stone", "vault_stone_bricks"):
-    write(od / "recipe" / f"{cut}.json", {"type": "minecraft:stonecutting", "ingredient": f"{NS}:vault_stone", "result": {"id": f"{NS}:{cut}", "count": 1}})
-write(od / "recipe" / "vault_stone_from_cobblestone.json", {"type": "minecraft:smelting", "category": "blocks", "ingredient": f"{NS}:vault_cobblestone",
-      "result": {"id": f"{NS}:vault_stone"}, "experience": 0.1, "cookingtime": 200})
 
 SYNCED = ["minecraft:crafting_shaped", "minecraft:crafting_shapeless", "minecraft:crafting_transmute",
           "minecraft:smelting", "minecraft:blasting", "minecraft:smoking", "minecraft:campfire_cooking",
@@ -1031,13 +910,12 @@ rust.append("];")
 (out / "src" / "recipes.rs").write_text("\n".join(rust) + "\n", encoding="utf-8")
 
 # What Curios lets no one take out of its slot, or lose by dying.
-write(out / "data" / "c" / "tags" / "item" / "curios" / "bound.json", {"replace": False, "values": [f"{NS}:heart"]})
 
 write(od / "horizon" / "creative_tab" / "kappa_tech.json", {
     "title": "Kappa Tech", "icon": f"{NS}:kappa_boiler",
     "items": [f"{NS}:{b[0]}" for b in BLOCKS] + [f"{NS}:doll_charger"] + [f"{NS}:{c[0]}" for c in CELLS] + [f"{NS}:kappa_server"]
              + [f"{NS}:{g[0]}" for g in GENERATORS] + [f"{NS}:{p[0]}" for p in PIPES]
-             + [f"{NS}:{c[0]}" for c in CHESTS] + [f"{NS}:faith_shrine"] + [f"{NS}:{b}" for b in VAULT_BLOCKS] + [f"{NS}:{i[0]}" for i in ITEMS if i[0] != "heart"],
+             + [f"{NS}:{c[0]}" for c in CHESTS] + [f"{NS}:faith_shrine"] + [f"{NS}:{i[0]}" for i in ITEMS if i[0] != "heart"],
 })
 lang[f"itemGroup.{NS}.kappa_tech"] = "Kappa Tech"
 write(oa / "lang" / "en_us.json", lang)
