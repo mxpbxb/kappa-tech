@@ -1031,7 +1031,7 @@ rust.append("];")
 (out / "src" / "recipes.rs").write_text("\n".join(rust) + "\n", encoding="utf-8")
 
 # What Curios lets no one take out of its slot, or lose by dying.
-write(out / "data" / "curios" / "tags" / "item" / "bound.json", {"replace": False, "values": [f"{NS}:heart"]})
+write(out / "data" / "c" / "tags" / "item" / "curios" / "bound.json", {"replace": False, "values": [f"{NS}:heart"]})
 
 write(od / "horizon" / "creative_tab" / "kappa_tech.json", {
     "title": "Kappa Tech", "icon": f"{NS}:kappa_boiler",
