@@ -78,6 +78,8 @@ pub fn tooltip_for(item: &str) -> Option<&'static str> {
         CELL => "Holds 6,400,000 FE, as an Advanced Energy Cube",
         UPGRADED_CELL => "Holds 25,600,000 FE, as an Elite Energy Cube",
         GIGA_CELL => "Holds 102,400,000 FE, as an Ultimate Energy Cube",
+        machines::CREATIVE_CELL => "Creative only: a Giga Kappa Cell that comes full",
+        machines::INFINITE_CELL => "Creative only: never runs out, as Mekanism's Creative Energy Cube",
         SOLAR => "Makes 20 FE a tick in sunlight with open sky above it, a fifth of that in rain",
         WIND => "Makes 24 FE a tick at Y 24, rising to 192 FE a tick at Y 255. Needs 4 blocks of open air above it",
         GIGA_ALLOY => "Upgraded Kappa Alloy with gold blocks and netherite. Crafts the Giga Kappa Cell",
@@ -138,6 +140,8 @@ const TOOLTIP_ITEMS: &[&str] = &[
     CELL,
     UPGRADED_CELL,
     GIGA_CELL,
+    machines::CREATIVE_CELL,
+    machines::INFINITE_CELL,
     SOLAR,
     WIND,
     GIGA_ALLOY,
@@ -771,8 +775,17 @@ impl mod_api::Hooks for Mod {
             let cell_type = r.block_entity_type(name).blocks(&[tier.block]).build();
             let _ = r.block_entity_part(&cell_type, cell::CellPart);
             let cell_block = r.block_key(tier.block);
-            r.block_energy(&cell_block, tier.buffer());
             r.block_container(&cell_block, tier.container());
+            if tier.infinite {
+                r.block_capability(&mod_api::ENERGY, &cell_block, |_, _, _, _| {
+                    Some(Box::new(cell::InfiniteEnergy) as Box<dyn mod_api::EnergyHandler>)
+                });
+                r.item_capability(&mod_api::ITEM_ENERGY, tier.block, |_, _| {
+                    Some(Box::new(cell::InfiniteEnergy) as Box<dyn mod_api::EnergyHandler>)
+                });
+                continue;
+            }
+            r.block_energy(&cell_block, tier.buffer());
             // A cell item's energy, for other mods' battery slots and chargers.
             r.item_capability(&mod_api::ITEM_ENERGY, tier.block, move |_, place| {
                 cell::CellItemEnergy::new(place.clone(), tier).map(|h| Box::new(h) as Box<dyn mod_api::EnergyHandler>)

@@ -185,7 +185,10 @@ lang[f"block.{NS}.faith_shrine"] = lang[f"item.{NS}.faith_shrine"] = "Faith Shri
 # Giga one's gold (art/generators.py). No loot table: breaking one drops it with its energy, from
 # the code. Its menu shows its energy (`mod/src/cell.rs`). ----
 CELLS = [("kappa_cell", "Kappa Cell", "common"), ("upgraded_kappa_cell", "Upgraded Kappa Cell", "uncommon"),
-         ("giga_kappa_cell", "Giga Kappa Cell", "epic")]
+         ("giga_kappa_cell", "Giga Kappa Cell", "epic"),
+         # Creative only, no recipe: the Giga Kappa Cell's own texture.
+         ("creative_kappa_cell", "Creative Kappa Cell", "epic"), ("infinite_kappa_cell", "Infinite Kappa Cell", "epic")]
+CELL_TEXTURE = {"creative_kappa_cell": "giga_kappa_cell", "infinite_kappa_cell": "giga_kappa_cell"}
 for cell, name, rarity in CELLS:
     write(od / "horizon" / "block" / f"{cell}.json", {
         "template": "minecraft:iron_block",
@@ -194,7 +197,7 @@ for cell, name, rarity in CELLS:
         "item": True,
     })
     write(oa / "models" / "block" / f"{cell}.json",
-          {"parent": "minecraft:block/cube_all", "textures": {"all": f"{NS}:block/{cell}"}})
+          {"parent": "minecraft:block/cube_all", "textures": {"all": f"{NS}:block/{CELL_TEXTURE.get(cell, cell)}"}})
     write(oa / "items" / f"{cell}.json", {"model": {"type": "minecraft:model", "model": f"{NS}:block/{cell}"}})
     write(oa / "blockstates" / f"{cell}.json", {"variants": {"": {"model": f"{NS}:block/{cell}"}}})
     write(od / "horizon" / "menu" / f"{cell}.json", {"slots": 1, "data_slots": 4})
@@ -740,7 +743,7 @@ GUIDE = [
     "§l3 Boiler§r\n\nHeat: lava, fire charges, furnaces burning on Kappa Gas Pipes, or its own power.\n\nA Fairy Jar on top is milked straight in.",
     "§l4 Turbine§r\n\nThe Moisture Turbine turns a boiler's steam (beside it or on gas pipes) into power.\n\nEach side in water gives a little more, even with no steam.",
     "§l5 Sun and wind§r\n\nSolar: 20 FE a tick in sun under open sky.\n\nWind: 24 FE a tick at Y 24, up to 192 at Y 255, with open air above.\n\nBoth need Upgraded Kappa Alloy.",
-    "§l6 Cells§r\n\nKappa Cells hold 6.4M, 25.6M and 102.4M FE, and keep it when broken.",
+    "§l6 Cells§r\n\nKappa Cells hold 6.4M, 25.6M and 102.4M FE, and keep it when broken.\n\nCreative: the Creative Kappa Cell comes full; the Infinite one never runs out.",
     "§l6 Charging§r\n\nA generator's, turbine's or Doll Charger's slot charges any item that holds FE, a cell too, from the machine's power.",
     "§l6 Server§r\n\nA Kappa Server is a rack for 20 cells, 3 blocks tall. Their power is one store, and pipes reach it on any side.\n\nMore cells move more power.",
     "§l6 Server§r\n\nSet racks side by side, facing the same way, and they join as one.\n\nEvery 5 racks add 10 more slots, on the fifth.\n\nThe arrows in its screen go from rack to rack.",
@@ -754,6 +757,7 @@ GUIDE = [
     "§l10 Keys§r\nG: its menu, the 8 modes and settings\nR: range, 1 to 15\nU: undo (last 10)\nH: anchor what is shown, to build it later\n\nA blue ghost shows what it builds.",
     "§l11 Faith§r\n\nFaith Energy (☆E) gathers at Faith Altars.\n\nOne ☆E is worth about 400 FE, but ☆E never becomes FE.\n\nIt is for carrying and managing the other energies.",
     "§l11 Faith Altar§r\nAn 8 by 8 square, as Little Maid's altar.\n\nSix posts, each 2 Onbashira Pillars and an Onbashira on top (Arcadian Dream): front row at 3 and 6; both sides at rows 3 and 6.",
+    "§l11 The Onbashira§r\nUse a Plain Shimenawa Rope on an Onbashira Pillar: it becomes the Onbashira for the top of a post.\n\nTouhou Items: the Shimenawa Rope's recipe without the Enchanted Rope.",
     "§l11 The torii§r\nTouhou Items' Onbashira Pillar, back row:\nlegs at 3 and 6, 3 high\nbeam 2 to 7 on top\none more on each leg\ntop beam 2 to 7\n\nAny side can be the back.",
     {"raw": {"text": "§l11 Build guide§r\nHorizonmatica shows the altar as ghost blocks where you stand.\n\n", "extra": [
         {"text": "[Show the altar]", "color": "dark_green", "underlined": True,
