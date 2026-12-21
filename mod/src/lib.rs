@@ -117,7 +117,7 @@ pub fn tooltip_for(item: &str) -> Option<&'static str> {
         machines::INFINITE_CELL => "Creative only: never runs out, as Mekanism's Creative Energy Cube",
         SOLAR => "Makes 20 FE a tick in sunlight with open sky above it, a fifth of that in rain",
         WIND => "Makes 24 FE a tick at Y 24, rising to 192 FE a tick at Y 255. Needs 4 blocks of open air above it",
-        GIGA_ALLOY => "Upgraded Kappa Alloy with gold blocks and netherite. Crafts the Giga Kappa Cell",
+        GIGA_ALLOY => "Upgraded Kappa Alloy infused with 80 diamond infuse. Crafts the Giga Kappa Cell",
         infuser::INFUSER => "Infuses items, as Mekanism's: Kappa Alloy and diamonds make Upgraded Kappa Alloy. 20 FE a tick",
         converter::CONVERTER => "Makes Virtual Experience: 1 level from 500,000 FE, or from a max point and a power item. Brooms, spells and gaps spend it",
         infuser::KAPPA_ALLOY => "Crafted from iron and gold. Infuse it with diamond for Upgraded Kappa Alloy",

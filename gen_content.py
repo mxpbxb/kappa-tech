@@ -743,7 +743,7 @@ _bytes = altar_nbt()
 GUIDE = [
     "§lKappa Guide§r\nNitori's notes.\n1 Alloys\n2 Fairy, 3 Boiler\n4 Turbine, 5 Sun\n6 Cells, Server\n7 Pipes, 8 Wrench\n9 Storage\n10 Gadget\nTie-ins:\n11 Faith, 12 Shrine\n13 Dolls\n14 Heart",
     "§lFirst§r\n\nRight-click a machine with an empty hand for its screen. Hover the bars for numbers.\n\nAny tool mines Kappa blocks; a pickaxe is faster.\n\nGood luck, engineer!",
-    "§l1 Alloys§r\n\nKappa Alloy: an iron ingot and a gold ingot, shapeless.\n\nUpgraded Kappa Alloy: Kappa Alloy and diamonds in a powered Metallurgic Infuser.",
+    "§l1 Alloys§r\n\nKappa Alloy: an iron ingot and a gold ingot, shapeless.\n\nUpgraded Kappa Alloy: Kappa Alloy and diamonds in a powered Metallurgic Infuser.\n\nGiga Kappa Alloy: Upgraded Kappa Alloy and more diamonds, in the infuser too.",
     "§l1 Alloys§r\n\nGiga Kappa Alloy: four Upgraded Kappa Alloy, four gold blocks and a netherite ingot.\n\nThe better machines and cells need the better alloys.",
     "§l2 Fairy power§r\n\nCraft Fairy Jars and use one on a fairy to catch it: up to 8 of one kind.\n\nA Kappa Extractor makes jars into Fairy Milk and Gensokyo Blooms into Bloom Nectar.",
     "§l2 Fairy power§r\n\nThe jar comes back with its fairies still in it, to milk again.\n\nRarer fairies give more milk.\n\nFeed it by clicking, its slot, or an item pipe.",
@@ -869,7 +869,7 @@ shaped("building_gadget", ["IRI", "DRD", "ILI"], {"I": I, "R": R, "D": "minecraf
 # Nitori's Remote Controller and the two parts for her extension row.
 shaped("remote_controller", [" E ", "ABA", "ARA"], {"E": "minecraft:ender_pearl", "A": f"{NS}:kappa_alloy", "B": "minecraft:stone_button", "R": R})
 shaped("remote_receiver", [" E ", "RAR", " A "], {"E": "minecraft:ender_pearl", "A": f"{NS}:kappa_alloy", "R": R})
-shaped("camera_extension", ["AGA", "RSR", "AAA"], {"A": f"{NS}:kappa_alloy", "G": "minecraft:glass_pane", "S": "minecraft:spyglass", "R": R})
+shaped("camera_extension", ["AGA", "RSR", "AAA"], {"A": f"{NS}:kappa_alloy", "G": "minecraft:glass_pane", "S": "minecraft:glass", "R": R})
 for _id, _name in (("gadget_menu", "Building Gadget menu"), ("gadget_range", "Building Gadget range"),
                    ("gadget_undo", "Building Gadget undo"), ("gadget_anchor", "Building Gadget anchor")):
     lang[f"key.{NS}.{_id}"] = _name
@@ -891,7 +891,7 @@ shaped("kappa_network_cable", [" A ", "RGR", " A "], {"A": f"{NS}:kappa_alloy", 
 # The higher tiers and the generators: dear, each needing Upgraded Kappa Alloy. The Giga Kappa
 # Alloy takes a netherite ingot and gold blocks.
 UA, GA, RB = f"{NS}:upgraded_kappa_alloy", f"{NS}:giga_kappa_alloy", "minecraft:redstone_block"
-shaped("giga_kappa_alloy", ["GUG", "UNU", "GUG"], {"G": "minecraft:gold_block", "U": UA, "N": "minecraft:netherite_ingot"})
+# Giga Kappa Alloy is the Metallurgic Infuser's (infuser.rs): Upgraded Kappa Alloy and diamond.
 shaped("upgraded_kappa_cell", ["URU", "RCR", "URU"], {"U": UA, "R": RB, "C": f"{NS}:kappa_cell"})
 shaped("giga_kappa_cell", ["GRG", "RCR", "GRG"], {"G": GA, "R": RB, "C": f"{NS}:upgraded_kappa_cell"})
 # The Kappa Server: quartz inside, a glass front, round a Kappa Cell.
