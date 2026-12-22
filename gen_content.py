@@ -740,99 +740,12 @@ _bytes = altar_nbt()
     + "];\n", encoding="utf-8")
 
 # The Kappa Guide: a written book that teaches the mod, crafted from a book and a Kappa Alloy.
-GUIDE = [
-    "§lKappa Guide§r\nNitori's notes.\n1 Alloys\n2 Fairy, 3 Boiler\n4 Turbine, 5 Sun\n6 Cells, Server\n7 Pipes, 8 Wrench\n9 Storage\n10 Gadget\nTie-ins:\n11 Faith, 12 Shrine\n13 Dolls\n14 Heart",
-    "§lFirst§r\n\nRight-click a machine with an empty hand for its screen. Hover the bars for numbers.\n\nAny tool mines Kappa blocks; a pickaxe is faster.\n\nGood luck, engineer!",
-    "§l1 Alloys§r\n\nKappa Alloy: an iron ingot and a gold ingot, shapeless.\n\nUpgraded Kappa Alloy: Kappa Alloy and diamonds in a powered Metallurgic Infuser.\n\nGiga Kappa Alloy: Upgraded Kappa Alloy and more diamonds, in the infuser too.",
-    "§l1 Alloys§r\n\nGiga Kappa Alloy: four Upgraded Kappa Alloy, four gold blocks and a netherite ingot.\n\nThe better machines and cells need the better alloys.",
-    "§l2 Fairy power§r\n\nCraft Fairy Jars and use one on a fairy to catch it: up to 8 of one kind.\n\nA Kappa Extractor makes jars into Fairy Milk and Gensokyo Blooms into Bloom Nectar.",
-    "§l2 Fairy power§r\n\nThe jar comes back with its fairies still in it, to milk again.\n\nRarer fairies give more milk.\n\nFeed it by clicking, its slot, or an item pipe.",
-    "§l3 Boiler§r\n\nThe Kappa Boiler boils Fairy Milk into steam and a little power, and Bloom Nectar into lots of power.\n\nIt needs heat first.",
-    "§l3 Boiler§r\n\nHeat: lava, fire charges, furnaces burning on Kappa Gas Pipes, or its own power.\n\nA Fairy Jar on top is milked straight in.",
-    "§l4 Turbine§r\n\nThe Moisture Turbine turns a boiler's steam (beside it or on gas pipes) into power.\n\nEach side in water gives a little more, even with no steam.",
-    "§l5 Sun and wind§r\n\nSolar: 20 FE a tick in sun under open sky.\n\nWind: 24 FE a tick at Y 24, up to 192 at Y 255, with open air above.\n\nBoth need Upgraded Kappa Alloy.",
-    "§l6 Cells§r\n\nKappa Cells hold 6.4M, 25.6M and 102.4M FE, and keep it when broken.\n\nCreative: the Creative Kappa Cell comes full; the Infinite one never runs out.",
-    "§l6 Charging§r\n\nA generator's, turbine's or Doll Charger's slot charges any item that holds FE, a cell too, from the machine's power.",
-    "§l6 Server§r\n\nA Kappa Server is a rack for 20 cells, 3 blocks tall. Their power is one store, and pipes reach it on any side.\n\nMore cells move more power.",
-    "§l6 Server§r\n\nSet racks side by side, facing the same way, and they join as one.\n\nEvery 5 racks add 10 more slots, on the fifth.\n\nThe arrows in its screen go from rack to rack.",
-    "§l7 Pipes§r\n\nEnergy, item and gas pipes join any block they can use.\n\nEvery end gives at first. Set one to pull with the wrench, and it feeds every giving end.",
-    "§l7 Pipes§r\n\nThe item pipe needs Upgraded Kappa Alloy.\n\nPipe upgrades go on a pulling end and make it faster, up to 64 items a tick.",
-    "§l8 Wrench§r\nUse it on a pipe's end to change it:\nPlain arm: giving\nWide plate: pulling\nNo arm: disconnected\n\nSparks or swirls: it's moving. Smoke: waiting.",
-    "§l9 Storage§r\n\nChest upgrades turn a chest into iron, gold, diamond, obsidian and netherite chests, items kept.",
-    "§l9 Terminal§r\n\nA Kappa Terminal shows every container its Network Cables reach as one store.\n\nSearch it (@mod too), and craft from it.",
-    "§l10 Gadget§r\nThe Building Gadget, from Building Gadgets.\n\nSneak + right-click a block to pick it. Right-click to build it, up to 32 blocks away.",
-    "§l10 Gadget§r\nEach block takes one from your inventory and 50 FE. It holds 500,000 FE: charge it in any charger slot.",
-    "§l10 Keys§r\nG: its menu, the 8 modes and settings\nR: range, 1 to 15\nU: undo (last 10)\nH: anchor what is shown, to build it later\n\nA blue ghost shows what it builds.",
-    "§l11 Faith§r\n\nFaith Energy (☆E) gathers at Faith Altars.\n\nOne ☆E is worth about 400 FE, but ☆E never becomes FE.\n\nIt is for carrying and managing the other energies.",
-    "§l11 Faith Altar§r\nAn 8 by 8 square, as Little Maid's altar.\n\nSix posts, each 2 Onbashira Pillars and an Onbashira on top (Arcadian Dream): front row at 3 and 6; both sides at rows 3 and 6.",
-    "§l11 The Onbashira§r\nUse a Plain Shimenawa Rope on an Onbashira Pillar: it becomes the Onbashira for the top of a post.\n\nTouhou Items: the Shimenawa Rope's recipe without the Enchanted Rope.",
-    "§l11 The torii§r\nTouhou Items' Onbashira Pillar, back row:\nlegs at 3 and 6, 3 high\nbeam 2 to 7 on top\none more on each leg\ntop beam 2 to 7\n\nAny side can be the back.",
-    {"raw": {"text": "§l11 Build guide§r\nHorizonmatica shows the altar as ghost blocks where you stand.\n\n", "extra": [
-        {"text": "[Show the altar]", "color": "dark_green", "underlined": True,
-         "click_event": {"action": "run_command", "command": "/hm load kappa_faith_altar"},
-         "hover_event": {"action": "show_text", "value": "/hm load kappa_faith_altar"}},
-        {"text": "\n\nThen move it with Horizonmatica's tool or /hm move."}]}},
-    "§l11 Forming§r\nRight-click any of the altar's Onbashira with the Hakurei Gohei.\n\nIt is yours from then on: it gathers 1 ☆E a minute.",
-    "§l11 One pool§r\n\nAll your altars share one pool of ☆E, with no limit.\n\nA second altar is no faster: it only gathers when the first isn't loaded.",
-    "§l11 One pool§r\n\nWhat you build round your altars later will add to the rate, and that adds up.\n\nA broken altar stops: form it again.",
-    "§l11 Sending§r\nRight-click your altar with an empty hand: your faith, and the players online.\n\nPick a head, set 1 to 50 ☆E every 5 ticks, and Send.",
-    "§l11 Sending§r\n\nIt goes from your pool to theirs until you Stop, leave, or run out.\n\nNobody is shown where anyone is: only names.",
-    "§l12 Shrine§r\nThe Faith Shrine moves FE without cables, as XNet does, up to 500 blocks.\n\nSneak + right-click it, then sneak + right-click energy blocks to link them.",
-    "§l12 Shrine§r\nRight-click it for its menu. Each link:\nleft: insert/extract\nright: rate\nshift-left: priority\nshift-right: unlink\n\nHigh priority goes first.",
-    "§l13 Dolls§r\n\nA Doll Charger spends power to look after Alice Dolls near it.\n\nNitori runs on FE: 100 a block, her own 10,000, and her battery.",
-    "§l13 Nitori§r\n\nShe builds your Horizonmatica placement with blocks from the chest by her anchor.\n\nA Doll Charger beside her anchor is her home: she charges on it.",
-    "§l13 Battery§r\n\nA charged Kappa Cell in Nitori's battery slot powers her.",
-    "§l13 Remote§r\nGive Nitori a Remote Receiver in her chip row, and a Camera Extension to watch her from behind.\n\nUse the Remote Controller: walk, jump, mine and build as her. Sneak to let go.",
-    "§l13 Remote§r\n\nWithin 64 blocks. She mines up to ore, slowly, and builds from her row: 100 FE a block.\n\nThe mouse wheel picks the slot.",
-    "§l13 Flight§r\nJump twice to fly as her: 2 FE a tick.\n\nA PE Generator in her slots flies her for free: she fills it once from point items in her inventory, then it makes its own. A point lasts 20 seconds aloft.",
-    "§l14 Your heart§r\n\nIt sits in the Heart slot and never leaves you.\n\nIt holds Virtual Experience (VEXP, the blue +N) and 5 Point Energy.",
-    "§l14 VEXP§r\nA VEXP Converter makes a level from 500,000 FE, or a max point and a power item. Its Heart button sends them to you.\n\nBrooms, spells and spell cards spend VEXP first. A gap takes 1 to halve what it does to you.",
-    "§l14 Your heart§r\n\nA kappa's holds 4 points, but 5M FE too. Our tools use 10% less and draw on it. A Nitori Doll on your back: 5% less.\n\nSneak-click a cell or server with an empty hand to fill it.",
-]
-
-def page_text(page):
-    if isinstance(page, str):
-        return page
-    raw = page["raw"]
-    return raw["text"] + "".join(e["text"] for e in raw.get("extra", []))
-
-
-for page in GUIDE:
-    # 14 lines of about 19 characters fit a page.
-    text = page_text(page)
-    assert sum(1 + max(len(line) - 1, 0) // 19 for line in text.replace("§l", "").replace("§r", "").split("\n")) <= 14, text
-# The guide is its own item, so JEI lists it as the Kappa Guide; once it is in a player's
-# inventory guide.rs turns it into the written book below (vanilla opens only written books).
+# The guide is its own item, so JEI lists it as the Kappa Guide; its book is mod/src/guide_book.rs.
 write(od / "recipe" / "kappa_guide.json", {
     "type": "minecraft:crafting_shapeless", "category": "misc",
     "ingredients": ["minecraft:book", f"{NS}:kappa_alloy"],
     "result": {"id": f"{NS}:kappa_guide", "count": 1},
 })
-BOOK = {"title": {"raw": "Kappa Guide"}, "author": "Nitori Kawashiro", "generation": 0, "resolved": True, "pages": GUIDE}
-
-
-def rust_tag(v):
-    """The Rust that builds NBT value `v` (strings, ints, bools, lists and dicts)."""
-    if isinstance(v, bool):
-        return f"Tag::Byte({int(v)})"
-    if isinstance(v, int):
-        return f"Tag::Int({v})"
-    if isinstance(v, str):
-        return f"s({json.dumps(v, ensure_ascii=False)})"
-    if isinstance(v, list):
-        return "Tag::List(vec![" + ", ".join(rust_tag(x) for x in v) + "])"
-    return "c(vec![" + ", ".join(f"({json.dumps(k)}, {rust_tag(x)})" for k, x in v.items()) + "])"
-
-
-(out / "src" / "guide_pages.rs").write_text(
-    "// Made by gen_content.py from its GUIDE pages: do not edit.\n"
-    "use mod_api::{Compound, Tag};\n\n"
-    "fn s(text: &str) -> Tag {\n    Tag::String(text.into())\n}\n\n"
-    "fn c(entries: Vec<(&'static str, Tag)>) -> Tag {\n    let mut compound = Compound::new();\n"
-    "    for (key, value) in entries {\n        compound.insert(key.into(), value);\n    }\n    Tag::Compound(compound)\n}\n\n"
-    "/// The Kappa Guide's `minecraft:written_book_content`.\n"
-    "pub fn content() -> Tag {\n    " + rust_tag(BOOK) + "\n}\n",
-    encoding="utf-8")
 
 shaped("fairy_jar", ["GNG", "G G", "GGG"], {"G": "minecraft:glass", "N": "minecraft:iron_nugget"}, 2)
 shaped("kappa_extractor", ["IGI", "IPI", "IRI"], {"I": I, "G": "minecraft:glass", "P": "minecraft:piston", "R": R})
@@ -936,3 +849,7 @@ write(od / "horizon" / "creative_tab" / "kappa_tech.json", {
 lang[f"itemGroup.{NS}.kappa_tech"] = "Kappa Tech"
 write(oa / "lang" / "en_us.json", lang)
 print("wrote", out / "assets", "and", out / "data")
+
+# The guide book's crafting grids, from the recipes above.
+import subprocess, sys
+subprocess.run([sys.executable, str(pathlib.Path(__file__).resolve().parent / "tools" / "gen_guide_recipes.py")], check=True)
