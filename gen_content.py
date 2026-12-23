@@ -374,7 +374,7 @@ write(od / "horizon" / "menu" / "vexp_converter.json", {"slots": 2, "data_slots"
 lang[f"container.{NS}.vexp_converter"] = "VEXP Converter"
 # The Kappa Terminal's menu: a crafting table's grid (0 to 8) and result (9); the network's items
 # are drawn over its screen by the code (`mod/src/terminal.rs`).
-write(od / "horizon" / "menu" / "kappa_terminal.json", {"slots": 10, "crafting": {"grid": 0, "result": 9}})
+write(od / "horizon" / "menu" / "kappa_terminal.json", {"slots": 16, "crafting": {"grid": 0, "result": 9}})
 lang[f"container.{NS}.kappa_terminal"] = "Kappa Terminal"
 
 # ---- Iron Chests' chests (their textures, GPL-3.0): a chest model over the 64 x 64 chest texture,

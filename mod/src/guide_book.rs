@@ -193,6 +193,7 @@ pub static BOOK: &[Category] = &[
             Entry { name: "Kappa Terminal", icon: k!("kappa_terminal"), pages: &[
                 Spot(k!("kappa_terminal"), "Shows every container its Network Cables reach as one store."),
                 Note("Those beside it count too. Search it (@mod too), sort, take and put away.\n\nIt crafts from the store, and JEI's + fills the grid from it."),
+                Note("It needs power to take or craft: pipe energy in.\n\nBeside the grid: a charge slot, a fast energy furnace and an anvil that runs on power."),
                 Craft(k!("kappa_terminal"), ""),
                 Craft(k!("kappa_network_cable"), ""),
             ] },

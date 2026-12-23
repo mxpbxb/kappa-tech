@@ -22,6 +22,7 @@
 mod cell;
 mod chests;
 mod terminal;
+mod terminal_tools;
 mod converter;
 mod infuser;
 pub mod vexp;
@@ -135,7 +136,7 @@ pub fn tooltip_for(item: &str) -> Option<&'static str> {
         "kappa_tech:advanced_pipe_upgrade" => "Use it on a pulling pipe end: 65,536 FE a tick, 32 items every 5 ticks",
         "kappa_tech:ultimate_pipe_upgrade" => "Use it on a pulling pipe end: 131,072 FE a tick, 64 items a tick",
         "kappa_tech:infinity_pipe_upgrade" => "Use it on a pulling pipe end: all the power and 4,096 items a tick. Creative only",
-        terminal::TERMINAL => "Shows every container its Network Cables reach (and those beside it) as one store: search, sort, take and put away, and craft from it. JEI's + fills the grid from it",
+        terminal::TERMINAL => "Shows every container its Network Cables reach (and those beside it) as one store: search, sort, take and put away, and craft from it. JEI's + fills the grid from it. Runs on power: a charge slot, an energy furnace and an anvil beside the grid",
         terminal::CABLE => "Joins chests and other containers to a Kappa Terminal",
         "kappa_tech:iron_chest" => "54 slots. Upgrade it in place with an Iron to Gold Chest Upgrade",
         "kappa_tech:gold_chest" => "81 slots. Upgrade it in place with a Gold to Diamond Chest Upgrade",
@@ -853,6 +854,10 @@ impl mod_api::IPayloadHandler for TerminalPacket {
             if let Ok(player) = context.player() {
                 terminal::receive_act(player.uuid(), &bytes.0);
             }
+        } else if self.0 == terminal::ENERGY_PAYLOAD {
+            if context.client_host().is_ok() {
+                terminal::receive_energy(&bytes.0);
+            }
         } else if self.0 == energies::PAYLOAD {
             if context.client_host().is_ok() {
                 energies::receive(&bytes.0);
@@ -984,11 +989,16 @@ impl mod_api::Hooks for Mod {
         let _ = r.block_entity_part(&terminal_type, terminal::TerminalPart);
         let terminal_block = r.block_key(terminal::TERMINAL);
         r.block_container(&terminal_block, terminal::container());
+        r.block_energy(&terminal_block, terminal_tools::buffer());
         let mut handlers = r.payload_handlers();
         let payloads = handlers.registrar("1");
         payloads.optional().play_to_client(
             mod_api::PayloadId(terminal::ITEMS_PAYLOAD.into()),
             Some(std::sync::Arc::new(TerminalPacket(terminal::ITEMS_PAYLOAD))),
+        );
+        payloads.optional().play_to_client(
+            mod_api::PayloadId(terminal::ENERGY_PAYLOAD.into()),
+            Some(std::sync::Arc::new(TerminalPacket(terminal::ENERGY_PAYLOAD))),
         );
         payloads.optional().play_to_client(
             mod_api::PayloadId(energies::PAYLOAD.into()),
@@ -1082,6 +1092,11 @@ impl mod_api::Hooks for Mod {
 
     fn recipe_sources(&self, host: &mut dyn ServerHost, event: &mut mod_api::RecipeSourcesEvent<'_>) {
         terminal::recipe_sources(host, event);
+    }
+
+    /// A craft from a Kappa Terminal's grid costs it power.
+    fn item_crafted(&self, host: &mut dyn ServerHost, event: &mut mod_api::ItemCraftedEvent<'_>) {
+        terminal::crafted(host, event.player);
     }
 
     fn screen_render_post(&self, host: &dyn ClientHost, event: &mut mod_api::ScreenRenderPostEvent<'_>) {
