@@ -57,7 +57,8 @@ DRAWN = {
 }
 for block, name, front, light in BLOCKS:
     write(od / "horizon" / "block" / f"{block}.json", {
-        "template": "minecraft:iron_block",
+        # A block with a front faces the player who sets it down, as a carved pumpkin does.
+        "template": "minecraft:carved_pumpkin" if front else "minecraft:iron_block",
         "properties": {"hardness": 3.5, "explosion_resistance": 6.0, "sounds": "minecraft:iron_block",
                        "light": light, "requires_tool": False},
         "item": True,
@@ -69,7 +70,12 @@ for block, name, front, light in BLOCKS:
     write(oa / "models" / "block" / f"{block}.json", {"parent": "minecraft:block/cube", "textures": textures})
     write(oa / "models" / "item" / f"{block}.json", {"parent": f"{NS}:block/{block}"})
     write(oa / "items" / f"{block}.json", {"model": {"type": "minecraft:model", "model": f"{NS}:block/{block}"}})
-    write(oa / "blockstates" / f"{block}.json", {"variants": {"": {"model": f"{NS}:block/{block}"}}})
+    if front:
+        write(oa / "blockstates" / f"{block}.json", {"variants": {
+            f"facing={f}": {"model": f"{NS}:block/{block}", **({"y": y} if y else {})}
+            for f, y in (("north", 0), ("east", 90), ("south", 180), ("west", 270))}})
+    else:
+        write(oa / "blockstates" / f"{block}.json", {"variants": {"": {"model": f"{NS}:block/{block}"}}})
     write(od / "loot_table" / "blocks" / f"{block}.json", {"type": "minecraft:block", "pools": [{
         "rolls": 1, "conditions": [{"condition": "minecraft:survives_explosion"}],
         "entries": [{"type": "minecraft:item", "name": f"{NS}:{block}"}]}]})
