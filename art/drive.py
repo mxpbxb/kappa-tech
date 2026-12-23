@@ -80,14 +80,14 @@ def textures(user, folder):
 
 
 def rack_top(casing_top, out):
-    """The casing top with its greens (and pale greens) red, light for light."""
+    """The casing top with its greens red, light for light; its pale middle kept."""
     rows = read(casing_top)
     res = []
     for r in rows:
         line = []
         for px in r:
             hh, sat, v = colorsys.rgb_to_hsv(*[c / 255 for c in px[:3]])
-            if px[3] and 0.3 < hh < 0.47 and sat > 0.05:
+            if px[3] and 0.3 < hh < 0.47 and sat > 0.3:
                 rr, gg, bb = colorsys.hsv_to_rgb(0.0, min(1, sat * 1.15), v)
                 px = (round(rr * 255), round(gg * 255), round(bb * 255), px[3])
             line.append(px)

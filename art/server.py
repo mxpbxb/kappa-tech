@@ -76,7 +76,12 @@ def core(part):
         if 0 < y <= 16:
             els.append(_box([0, y - 1, 3], [16, y, 14], north="#side", up="#side", down="#side"))
     lo, hi = (2 if part == "bottom" else 0), (14 if part == "top" else 16)
-    els.append(_box([0, lo, 1], [16, hi, 1.02], north="#glass", south="#glass"))
+    # The glass between the walls, floor and roof, the whole glass texture on it, border and all,
+    # so each block's window looks as a glass block does.
+    pane = _box([2, lo, 1], [14, hi, 1.02], north="#glass", south="#glass")
+    for face in pane["faces"].values():
+        face["uv"] = [0, 0, 16, 16]
+    els.append(pane)
     return els
 
 
