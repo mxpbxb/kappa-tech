@@ -258,7 +258,7 @@ pub static BOOK: &[Category] = &[
             ] },
             Entry { name: "Remote control", icon: k!("remote_controller"), pages: &[
                 Row(&[k!("remote_controller"), k!("remote_receiver"), k!("camera_extension")], "Give Nitori a Remote Receiver in her chip row, and a Camera Extension to see through her eyes."),
-                Note("Use the Remote Controller on her within 64 blocks: play her as a second player who only builds. Jump twice to fly.\n\nHold use to build; the number keys pick her slot. Ctrl lets her go."),
+                Note("Use the Remote Controller on her within 64 blocks: play her as a second player who only builds. Jump twice to fly.\n\nHold use to build; the number keys pick her slot. Tab lets her go."),
                 Craft(k!("remote_controller"), ""),
                 Craft(k!("remote_receiver"), ""),
                 Craft(k!("camera_extension"), ""),
