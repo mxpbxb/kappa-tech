@@ -117,8 +117,8 @@ pub fn tooltip_for(item: &str) -> Option<&'static str> {
         GIGA_CELL => "Holds 102,400,000 FE, as an Ultimate Energy Cube",
         machines::CREATIVE_CELL => "Creative only: a Giga Kappa Cell that comes full",
         machines::INFINITE_CELL => "Creative only: never runs out, as Mekanism's Creative Energy Cube",
-        SOLAR => "Makes 20 FE a tick in sunlight with open sky above it, a fifth of that in rain",
-        WIND => "Makes 24 FE a tick at Y 24, rising to 192 FE a tick at Y 255. Needs 4 blocks of open air above it",
+        SOLAR => "Makes 5 FE a tick in sunlight with open sky above it, a fifth of that in rain",
+        WIND => "Makes 4 FE a tick at Y 24, rising to 16 FE a tick at Y 255. Needs 4 blocks of open air above it",
         GIGA_ALLOY => "Upgraded Kappa Alloy infused with 80 diamond infuse. Crafts the Giga Kappa Cell",
         infuser::INFUSER => "Infuses items, as Mekanism's: Kappa Alloy and diamonds make Upgraded Kappa Alloy. 20 FE a tick",
         converter::CONVERTER => "Makes Virtual Experience: 1 level from 500,000 FE, or from a max point and a power item. Brooms, spells and gaps spend it",
@@ -128,7 +128,7 @@ pub fn tooltip_for(item: &str) -> Option<&'static str> {
         ENERGY_PIPE => "Carries up to 6,400 FE a tick between energy blocks. The Kappa Wrench sets each end: giving, pulling or disconnected",
         ITEM_PIPE => "Carries items, 8 each half second. The Kappa Wrench sets each end: giving, pulling or disconnected",
         GAS_PIPE => "Joins burning furnaces, blast furnaces and smokers to Kappa Boilers, which they heat for nothing, and boilers to Moisture Turbines",
-        TURBINE => "Turns a Kappa Boiler's steam into power (beside it or on gas pipes). Each side in water gives a little power too",
+        TURBINE => "Turns a Kappa Boiler's steam into power (beside it or on gas pipes). Each side in water gives a little power too, 7% more for each other turbine in water joined to it",
         WRENCH => "Right-click a block beside a pipe: the pipes pull from it, or stop. On a pipe: what it joins",
         "kappa_tech:basic_pipe_upgrade" => "Use it on a pulling pipe end: 16,384 FE a tick, 16 items every 10 ticks",
         "kappa_tech:improved_pipe_upgrade" => "Use it on a pulling pipe end: 32,768 FE a tick, 16 items every 5 ticks",
@@ -240,6 +240,28 @@ pub(crate) fn write(path: &PathBuf, text: &str) {
 
 /// Runs `f` on the open world's machines, loading them first when another world's are loaded.
 /// Saved at once when `f` says so.
+/// A machine at `pos` the store doesn't know yet, taken in: the level is the one whose block there
+/// is this machine.
+pub(crate) fn take_in(host: &dyn ServerHost, kind: Kind, pos: [i32; 3]) {
+    let known = with_store(host, |s| (s.machines.iter().any(|m| m.kind == kind && m.pos == pos), false)).unwrap_or(true);
+    if known {
+        return;
+    }
+    let Some(dim) = host
+        .levels()
+        .list_levels()
+        .into_iter()
+        .find(|&l| is_loaded_at(host, l, pos) && block_at(host, l, pos).as_deref() == Some(kind.block()))
+        .map(|l| l.dimension_id().to_owned())
+    else {
+        return;
+    };
+    with_store(host, |s| {
+        s.at(kind, &dim, pos);
+        ((), true)
+    });
+}
+
 pub(crate) fn with_store<R>(host: &dyn ServerHost, f: impl FnOnce(&mut Store) -> (R, bool)) -> Option<R> {
     let path = folder(host)?.join("machines.tsv");
     let mut guard = STORE.lock().ok()?;
@@ -506,6 +528,18 @@ fn second(host: &mut dyn ServerHost) {
                 store.machines[i].steam += n;
                 *dirty = true;
             }
+        }
+    }
+    // Turbines in water joined side by side speed each other up: each counts its group.
+    let wet: Vec<usize> = loaded.iter().copied().filter(|&i| store.machines[i].kind == Kind::Turbine && store.machines[i].water > 0).collect();
+    let mut by_dim: HashMap<String, Vec<usize>> = HashMap::new();
+    for &i in &wet {
+        by_dim.entry(store.machines[i].dimension.clone()).or_default().push(i);
+    }
+    for group in by_dim.values() {
+        let at: Vec<[i32; 3]> = group.iter().map(|&i| store.machines[i].pos).collect();
+        for (&i, n) in group.iter().zip(machines::crowds(&at)) {
+            store.machines[i].crowd = n;
         }
     }
     // The generators: sun on the solar ones, and wind for the wind ones by their height.

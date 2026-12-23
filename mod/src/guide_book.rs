@@ -119,15 +119,15 @@ pub static BOOK: &[Category] = &[
             ] },
             Entry { name: "Moisture Turbine", icon: k!("moisture_turbine"), pages: &[
                 Spot(k!("moisture_turbine"), "Turns a boiler's steam into power, beside it or joined by gas pipes."),
-                Note("Each side in water gives a little more, even with no steam at all."),
+                Note("Each side in water gives a little more, even with no steam at all: 7% more for each other turbine in water joined to it side by side."),
                 Craft(k!("moisture_turbine"), ""),
             ] },
             Entry { name: "Solar Generator", icon: k!("solar_generator"), pages: &[
-                Spot(k!("solar_generator"), "20 FE a tick in sunlight under open sky; a fifth of that in rain."),
+                Spot(k!("solar_generator"), "5 FE a tick in sunlight under open sky; a fifth of that in rain."),
                 Craft(k!("solar_generator"), ""),
             ] },
             Entry { name: "Wind Generator", icon: k!("wind_generator"), pages: &[
-                Spot(k!("wind_generator"), "24 FE a tick at Y 24, up to 192 at Y 255. Needs 4 open blocks above."),
+                Spot(k!("wind_generator"), "4 FE a tick at Y 24, up to 16 at Y 255. Needs 4 open blocks above."),
                 Craft(k!("wind_generator"), ""),
             ] },
         ],
