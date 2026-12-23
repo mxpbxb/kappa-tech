@@ -595,6 +595,11 @@ ITEMS = [
     ("gold_to_diamond_chest_upgrade", "Gold to Diamond Chest Upgrade", 64, "common"),
     ("diamond_to_obsidian_chest_upgrade", "Diamond to Obsidian Chest Upgrade", 64, "common"),
     ("netherite_chest_upgrade", "Obsidian to Netherite Chest Upgrade", 64, "uncommon"),
+    # Kappa Drives (mod/src/drive.rs): never set down, they go on a Kappa Server's shelves, in racks
+    # of drives alone. The user's drive (art/user/kappa_drive.png); art/drive.py the red and gold.
+    ("kappa_drive", "Kappa Drive", 1, "rare"),
+    ("upgraded_kappa_drive", "Upgraded Kappa Drive", 1, "rare"),
+    ("giga_kappa_drive", "Giga Kappa Drive", 1, "epic"),
 ]
 # The upgrades' textures are Iron Chests' own (art/ironchest/item/).
 UPGRADE_TEXTURES = {"wood_to_iron_chest_upgrade": "wood_iron_upgrade", "iron_to_gold_chest_upgrade": "iron_gold_upgrade",
@@ -614,6 +619,10 @@ for item, name, stack, rarity in ITEMS:
     lang[f"item.{NS}.{item}"] = name
 # The PE Generator's icon (art/pe_generator.py): a Kappa Cell's face in the point item's blues, with
 # Arcadian Dream's power item inside.
+sys.path.insert(0, str(HERE / "art"))
+import drive as drive_art  # noqa: E402
+
+drive_art.textures(HERE / "art" / "user", oa / "textures" / "item")
 for part in ("remote_controller", "remote_receiver", "camera_extension", "pe_generator"):
     shutil.copyfile(HERE / "art" / "remote" / f"{part}.png", oa / "textures" / "item" / f"{part}.png")
 
@@ -771,7 +780,7 @@ write(od / "recipe" / "kappa_alloy.json", {
     "key": {"U": f"{NS}:upgraded_kappa_alloy", "W": "#minecraft:wool", "H": "alice_dolls:doll_core"},
     "result": {"id": "alice_dolls:nitori_doll"},
 }, indent=2) + chr(10), encoding="utf-8")
-shaped("kappa_cell", ["GRG", "RDR", "GRG"], {"G": "minecraft:gold_ingot", "R": "minecraft:redstone_block", "D": "minecraft:diamond"})
+shaped("kappa_cell", ["GRG", "RAR", "GRG"], {"G": "minecraft:gold_ingot", "R": "minecraft:redstone_block", "A": f"{NS}:kappa_alloy"})
 shaped("kappa_energy_pipe", ["IRI"], {"I": I, "R": R}, 8)
 shaped("kappa_item_pipe", ["IAI"], {"I": I, "A": f"{NS}:upgraded_kappa_alloy"}, 16)
 shaped("kappa_gas_pipe", ["IBI"], {"I": I, "B": "minecraft:bucket"}, 8)
@@ -805,8 +814,13 @@ shaped("kappa_network_cable", [" A ", "RGR", " A "], {"A": f"{NS}:kappa_alloy", 
 # Alloy takes a netherite ingot and gold blocks.
 UA, GA, RB = f"{NS}:upgraded_kappa_alloy", f"{NS}:giga_kappa_alloy", "minecraft:redstone_block"
 # Giga Kappa Alloy is the Metallurgic Infuser's (infuser.rs): Upgraded Kappa Alloy and diamond.
-shaped("upgraded_kappa_cell", ["URU", "RCR", "URU"], {"U": UA, "R": RB, "C": f"{NS}:kappa_cell"})
-shaped("giga_kappa_cell", ["GRG", "RCR", "GRG"], {"G": GA, "R": RB, "C": f"{NS}:upgraded_kappa_cell"})
+# Every cell has a Kappa Alloy in the middle; the cell it comes from goes over it.
+shaped("upgraded_kappa_cell", ["UCU", "RAR", "URU"], {"U": UA, "R": RB, "C": f"{NS}:kappa_cell", "A": f"{NS}:kappa_alloy"})
+shaped("giga_kappa_cell", ["GCG", "RAR", "GRG"], {"G": GA, "R": RB, "C": f"{NS}:upgraded_kappa_cell", "A": f"{NS}:kappa_alloy"})
+# The Kappa Drives: very dear, a Diamond Chest Upgrade in eight cells of their tier.
+for _drive, _cell in (("kappa_drive", "kappa_cell"), ("upgraded_kappa_drive", "upgraded_kappa_cell"),
+                      ("giga_kappa_drive", "giga_kappa_cell")):
+    shaped(_drive, ["CCC", "CUC", "CCC"], {"C": f"{NS}:{_cell}", "U": f"{NS}:gold_to_diamond_chest_upgrade"})
 # The Kappa Server: quartz inside, a glass front, round a Kappa Cell.
 shaped("kappa_server", ["QGQ", "UCU", "QGQ"], {"Q": "minecraft:quartz_block", "G": "minecraft:glass", "U": UA, "C": f"{NS}:kappa_cell"})
 shaped("solar_generator", ["DDD", "UBU", "URU"], {"D": "minecraft:daylight_detector", "U": UA, "B": "minecraft:diamond_block", "R": RB})
@@ -852,4 +866,4 @@ print("wrote", out / "assets", "and", out / "data")
 
 # The guide book's crafting grids, from the recipes above.
 import subprocess, sys
-subprocess.run([sys.executable, str(pathlib.Path(__file__).resolve().parent / "tools" / "gen_guide_recipes.py")], check=True)
+subprocess.run([sys.executable, str(Path(__file__).resolve().parent / "tools" / "gen_guide_recipes.py")], check=True)
