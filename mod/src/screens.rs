@@ -178,7 +178,7 @@ fn lines(kind: Kind, s: &Shown) -> Vec<String> {
 }
 
 /// Charges `stack` from up to `have` FE: what went in, and the stack as it is after.
-fn charge(host: &mut dyn ServerHost, stack: &mod_api::ItemStack, have: u32) -> Option<(u32, Option<mod_api::ItemStack>)> {
+pub(crate) fn charge(host: &mut dyn ServerHost, stack: &mod_api::ItemStack, have: u32) -> Option<(u32, Option<mod_api::ItemStack>)> {
     host.transaction(|host, tx| {
         let place = host.scratch_stack(tx, stack.clone()).ok().flatten().ok_or(())?;
         let energy = place.capability(host, &mod_api::ITEM_ENERGY).ok_or(())?;
