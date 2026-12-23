@@ -218,8 +218,8 @@ SERVER_PROPS = {"facing": {"type": "enum", "values": ["north", "south", "west", 
                 "left": {"type": "boolean"}, "right": {"type": "boolean"}}
 for block, props, default in (
     ("kappa_server", SERVER_PROPS, {"facing": "north", "left": "false", "right": "false"}),
-    ("kappa_server_upper", {**SERVER_PROPS, "part": {"type": "enum", "values": ["middle", "top"]}},
-     {"facing": "north", "left": "false", "right": "false", "part": "middle"}),
+    ("kappa_server_upper", {**SERVER_PROPS, "part": {"type": "enum", "values": ["middle", "top"]}, "drives": {"type": "boolean"}},
+     {"facing": "north", "left": "false", "right": "false", "part": "middle", "drives": "false"}),
 ):
     write(od / "horizon" / "block" / f"{block}.json", {
         "template": "minecraft:iron_block",
@@ -237,6 +237,10 @@ for part in server_art.PARTS:
     for name, els in (("core", server_art.core(part)), ("left", server_art.wall(True)), ("right", server_art.wall(False))):
         write(oa / "models" / "block" / f"kappa_server_{part}_{name}.json",
               {"parent": "minecraft:block/block", "textures": tex, "elements": els})
+    if part == "top":
+        write(oa / "models" / "block" / "kappa_server_top_core_drives.json",
+              {"parent": "minecraft:block/block", "textures": {**tex, "above": f"{NS}:block/kappa_casing_top_drives"},
+               "elements": server_art.core(part)})
 
 
 def server_states(parts):
@@ -245,7 +249,11 @@ def server_states(parts):
         for f, y in (("north", 0), ("east", 90), ("south", 180), ("west", 270)):
             turn = {"y": y} if y else {}
             at = {"facing": f, **when}
-            cases.append({"when": at, "apply": {"model": f"{NS}:block/kappa_server_{part}_core", **turn}})
+            if part == "top":
+                for drives, model in (("false", "top_core"), ("true", "top_core_drives")):
+                    cases.append({"when": {**at, "drives": drives}, "apply": {"model": f"{NS}:block/kappa_server_{model}", **turn}})
+            else:
+                cases.append({"when": at, "apply": {"model": f"{NS}:block/kappa_server_{part}_core", **turn}})
             for side in ("left", "right"):
                 cases.append({"when": {**at, side: "false"}, "apply": {"model": f"{NS}:block/kappa_server_{part}_{side}", **turn}})
     return {"multipart": cases}
@@ -623,6 +631,8 @@ sys.path.insert(0, str(HERE / "art"))
 import drive as drive_art  # noqa: E402
 
 drive_art.textures(HERE / "art" / "user", oa / "textures" / "item")
+# A server of drives shows red on its top (`drives` on its top block, set by mod/src/server.rs).
+drive_art.rack_top(HERE / "art" / "user" / "kappa_casing_top.png", oa / "textures" / "block" / "kappa_casing_top_drives.png")
 for part in ("remote_controller", "remote_receiver", "camera_extension", "pe_generator"):
     shutil.copyfile(HERE / "art" / "remote" / f"{part}.png", oa / "textures" / "item" / f"{part}.png")
 

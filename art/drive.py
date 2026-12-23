@@ -1,6 +1,7 @@
 """Kappa Drives' textures: the user's drive face (art/user/kappa_drive.png, also its icon) and side
-(kappa_drive_side.png); the face in a rack, its green lights red; and the Upgraded (red) and Giga
-(gold) ones from them: the teal frame's colours turned to red or gold, light for light."""
+(kappa_drive_side.png), and the Upgraded (red) and Giga (gold) ones from them: the teal frame's
+colours turned to red or gold, light for light. Also the Kappa Server's top as a server of drives
+shows it: the casing top's greens turned red."""
 import colorsys, pathlib, struct, sys, zlib
 
 
@@ -69,30 +70,29 @@ def tint(rows, frame, hue, sat):
     return out
 
 
-def lights(rows, frame):
-    """The face's green lights (its teal and green not in the frame) turned red."""
-    out = []
-    for r in rows:
-        line = []
-        for px in r:
-            if px[3] and px not in frame:
-                hh, sat, v = colorsys.rgb_to_hsv(*[c / 255 for c in px[:3]])
-                if sat > 0.3 and 0.3 < hh < 0.6:
-                    rr, gg, bb = colorsys.hsv_to_rgb(0.0, min(1, sat * 1.2), min(1, v * 1.15))
-                    px = (round(rr * 255), round(gg * 255), round(bb * 255), px[3])
-            line.append(px)
-        out.append(line)
-    return out
-
-
 def textures(user, folder):
     folder = pathlib.Path(folder); folder.mkdir(parents=True, exist_ok=True)
     face = read(pathlib.Path(user) / "kappa_drive.png"); side = read(pathlib.Path(user) / "kappa_drive_side.png")
     frame = frame_colours(side)
-    racked = lights(face, frame)
     for name, hue, sat in (("kappa_drive", None, 1), ("upgraded_kappa_drive", 0.0, 1.35), ("giga_kappa_drive", 0.125, 1.25)):
-        for suffix, rows in (("", face), ("_side", side), ("_rack", racked)):
+        for suffix, rows in (("", face), ("_side", side)):
             write(folder / f"{name}{suffix}.png", rows if hue is None else tint(rows, frame, hue, sat))
+
+
+def rack_top(casing_top, out):
+    """The casing top with its greens (and pale greens) red, light for light."""
+    rows = read(casing_top)
+    res = []
+    for r in rows:
+        line = []
+        for px in r:
+            hh, sat, v = colorsys.rgb_to_hsv(*[c / 255 for c in px[:3]])
+            if px[3] and 0.3 < hh < 0.47 and sat > 0.05:
+                rr, gg, bb = colorsys.hsv_to_rgb(0.0, min(1, sat * 1.15), v)
+                px = (round(rr * 255), round(gg * 255), round(bb * 255), px[3])
+            line.append(px)
+        res.append(line)
+    write(out, res)
 
 
 if __name__ == "__main__":
