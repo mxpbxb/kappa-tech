@@ -22,6 +22,7 @@
 mod cell;
 mod chests;
 mod terminal;
+mod drops;
 mod terminal_tools;
 mod converter;
 mod infuser;
@@ -1045,6 +1046,12 @@ impl mod_api::Hooks for Mod {
         jars::catch(host, event)
     }
 
+    /// Every Kappa block drops itself, however it breaks.
+    fn block_drops(&self, level: &dyn mod_api::LevelHost, event: &mut mod_api::BlockDropsEvent<'_>) -> Flow {
+        drops::block_drops(level, event);
+        Flow::Continue
+    }
+
     fn break_block(&self, host: &mut dyn ServerHost, event: &mut BreakBlockEvent<'_>) -> Flow {
         let block = host.block_state_string(event.state).map(|s| s.split('[').next().unwrap_or_default().to_owned());
         match block.as_deref() {
@@ -1192,6 +1199,7 @@ impl mod_api::Hooks for Mod {
             return;
         }
         let tick = TICKS.fetch_add(1, Ordering::Relaxed);
+        drops::learn(host);
         pipes::arms_tick(host);
         pipes::energy_tick(host);
         gadget::tick(host);
