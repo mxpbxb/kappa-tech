@@ -647,6 +647,16 @@ fn click_machine(host: &mut dyn ServerHost, event: &mut RightClickBlockEvent<'_>
             s.at(kind, &dimension, pos);
             ((), false)
         });
+        // A machine set down before machines had screens has no block entity: it is set down
+        // again where it stands (its numbers are kept by place), so its screen opens.
+        if host.block_entity(level, pos).is_none()
+            && let Some(state) = level.block_state(host, pos)
+            && let Some(air) = host.block_state_id("minecraft:air")
+        {
+            let quiet = mod_api::BlockUpdateFlags::KNOWN_SHAPE | mod_api::BlockUpdateFlags::SUPPRESS_DROPS;
+            let _ = level.set_block(host, pos, air, quiet);
+            let _ = level.set_block(host, pos, state, quiet | mod_api::BlockUpdateFlags::CLIENTS);
+        }
         match host.block_entity(level, pos) {
             Some(entity) => {
                 let _ = player.open_menu(host, entity);
