@@ -47,6 +47,7 @@ mod guide_recipes;
 mod server;
 mod drive;
 pub mod hearts;
+mod pe_apple;
 
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
@@ -160,11 +161,13 @@ pub fn tooltip_for(item: &str) -> Option<&'static str> {
         "kappa_tech:remote_receiver" => "Goes in a Nitori Doll's extension row: she answers your Remote Controller",
         "kappa_tech:camera_extension" => "Goes beside her Remote Receiver: you see through her eyes while you drive her",
         gadget::GADGET => "Builds the block you pick in many shapes at once, as far as 32 blocks away",
+        pe_apple::PE_APPLE => "Eat it to turn 3 VEXP into 3 PE for your heart. You need 3 VEXP to eat it",
         _ => return None,
     })
 }
 
 const TOOLTIP_ITEMS: &[&str] = &[
+    pe_apple::PE_APPLE,
     "kappa_tech:pe_generator_recharge",
     "kappa_tech:pe_generator_balanced",
     "kappa_tech:pe_generator_capacity",
@@ -1079,6 +1082,32 @@ impl mod_api::Hooks for Mod {
             return Flow::Cancel;
         }
         Flow::Continue
+    }
+
+    /// A PE Apple is refused to whoever lacks 3 VEXP.
+    fn living_entity_use_item_start(&self, host: mod_api::HostSide, event: &mut mod_api::LivingEntityUseItemStartEvent<'_>) -> Flow {
+        let mod_api::HostSide::Server(host) = host else { return Flow::Continue };
+        if event.entity.is_some() || event.stack.item().id(host) != pe_apple::PE_APPLE {
+            return Flow::Continue;
+        }
+        let Some(player) = host.players().acting_player() else { return Flow::Continue };
+        if pe_apple::may_eat(host, player.uuid()) { Flow::Continue } else { Flow::Cancel }
+    }
+
+    /// A PE Apple eaten: its VEXP becomes PE for the heart.
+    fn living_entity_use_item_finish(&self, host: mod_api::HostSide, event: &mut mod_api::LivingEntityUseItemFinishEvent<'_>) {
+        let mod_api::HostSide::Server(host) = host else { return };
+        if event.entity.is_some() || event.stack.item().id(host) != pe_apple::PE_APPLE {
+            return;
+        }
+        if let Some(player) = host.players().acting_player() {
+            pe_apple::eaten(host, player.uuid());
+        }
+    }
+
+    /// PE Apples, now and then, in structure chests.
+    fn loot_table_load(&self, _: &dyn mod_api::DataLoadContext, event: &mut mod_api::LootTableLoadEvent<'_>) {
+        pe_apple::add_loot(event.id, event.table);
     }
 
     /// The recipes, handed to the server's data load: a native package's own `data/` recipes

@@ -617,6 +617,20 @@ ITEMS = [
     ("upgraded_kappa_drive", "Upgraded Kappa Drive", 1, "rare"),
     ("giga_kappa_drive", "Giga Kappa Drive", 1, "epic"),
 ]
+# The PE Apple: eaten like a golden apple, whose look it keeps (mod/src/pe_apple.rs).
+write(od / "horizon" / "item" / "pe_apple.json", {
+    "template": "minecraft:paper", "max_stack_size": 16, "rarity": "rare",
+    "components": {
+        "minecraft:item_name": {"translate": f"item.{NS}.pe_apple"},
+        "minecraft:food": {"nutrition": 4, "saturation": 9.6, "can_always_eat": True},
+        "minecraft:consumable": {"consume_seconds": 1.6, "animation": "eat", "sound": "minecraft:entity.generic.eat",
+                                 "on_consume_effects": []},
+    },
+})
+write(oa / "items" / "pe_apple.json", {"model": {"type": "minecraft:model", "model": f"{NS}:item/pe_apple"}})
+write(oa / "models" / "item" / "pe_apple.json", {"parent": "minecraft:item/generated", "textures": {"layer0": "minecraft:item/golden_apple"}})
+lang[f"item.{NS}.pe_apple"] = "PE Apple"
+
 # The upgrades' textures are Iron Chests' own (art/ironchest/item/).
 UPGRADE_TEXTURES = {"wood_to_iron_chest_upgrade": "wood_iron_upgrade", "iron_to_gold_chest_upgrade": "iron_gold_upgrade",
                     "gold_to_diamond_chest_upgrade": "gold_diamond_upgrade",
@@ -692,6 +706,9 @@ def shaped(result, pattern, key, count=1):
 
 
 I, R = "minecraft:iron_ingot", "minecraft:redstone"
+
+# The PE Apple (mod/src/pe_apple.rs): a golden apple ringed with Arcadian Dream's big power items.
+shaped("pe_apple", ["PPP", "PAP", "PPP"], {"P": "arcadiandream:big_power_item", "A": "minecraft:golden_apple"})
 
 # ---- The Faith Altar's schematic (Little Maid's altar layout in Touhou Items' blocks) ----
 import gzip, struct  # noqa: E402,E401
