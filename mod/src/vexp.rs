@@ -77,6 +77,53 @@ pub fn take(host: &mut dyn ServerHost, player: u128, tenths: u32) -> bool {
     taken
 }
 
+/// What a creative player holds while creative: more than anything could spend.
+pub const CREATIVE_TENTHS: u32 = 10_000_000;
+
+/// What a creative player had, kept to give back when they leave creative (-1: nothing kept).
+static SAVED: AttachmentType<i32> = AttachmentType {
+    namespace: "kappa_tech",
+    name: "vexp_saved",
+    default: || -1,
+    codec: Some(AttachmentCodec { encode: encode_saved, decode: decode_saved }),
+    copy_on_death: true,
+    sync: false,
+};
+
+fn encode_saved(n: &i32) -> Result<Compound, AttachmentError> {
+    Ok([("tenths".into(), Tag::Int(*n))].into())
+}
+
+fn decode_saved(data: &Compound) -> Result<i32, AttachmentError> {
+    match data.get(&"tenths".into()) {
+        Some(Tag::Int(n)) => Ok(*n),
+        _ => Err(AttachmentError::Decode),
+    }
+}
+
+/// Each second: creative players' VEXP never runs out (topped up, so every mod that spends it
+/// finds plenty); leaving creative gives back what they had before.
+pub fn creative_tick(host: &mut dyn ServerHost) {
+    for p in host.players().server_players() {
+        let uuid = p.uuid();
+        let holder = Holder::Player(uuid);
+        let creative = matches!(p.game_mode(host), Some(mod_api::GameMode::Creative));
+        let saved = SAVED.get_existing(host, holder).ok().flatten().unwrap_or(-1);
+        if creative {
+            if saved < 0 {
+                let had = of(host, uuid);
+                let _ = SAVED.set(host, holder, i32::try_from(had).unwrap_or(i32::MAX));
+            }
+            if of(host, uuid) < CREATIVE_TENTHS && TENTHS.set(host, holder, CREATIVE_TENTHS).is_ok() {
+                note(uuid, CREATIVE_TENTHS);
+            }
+        } else if saved >= 0 && TENTHS.set(host, holder, saved as u32).is_ok() {
+            note(uuid, saved as u32);
+            let _ = SAVED.set(host, holder, -1);
+        }
+    }
+}
+
 /// Of a price of `levels`, how many whole ones `tenths` covers.
 pub fn covers(tenths: u32, levels: i32) -> i32 {
     levels.max(0).min(i32::try_from(tenths / LEVEL).unwrap_or(i32::MAX))

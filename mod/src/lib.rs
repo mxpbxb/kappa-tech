@@ -1253,6 +1253,7 @@ impl mod_api::Hooks for Mod {
         if tick % 20 == 0 {
             pipes::sweep(host);
             energies::tick(host);
+            vexp::creative_tick(host);
             hearts::tick(host);
             shrine::tick(host);
             shrine_net::refresh(host);

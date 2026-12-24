@@ -48,8 +48,12 @@ pub fn may_eat(host: &mut dyn ServerHost, player: u128) -> bool {
     false
 }
 
-/// One eaten: 3 VEXP taken, one more apple for the heart.
+/// One eaten: 3 VEXP taken, one more apple for the heart. In creative, whose heart is always full,
+/// it gives nothing to keep.
 pub fn eaten(host: &mut dyn ServerHost, player: u128) {
+    if host.player(player).is_some_and(|p| matches!(p.game_mode(host), Some(mod_api::GameMode::Creative))) {
+        return;
+    }
     if !vexp::take(host, player, COST * vexp::LEVEL) {
         return;
     }
