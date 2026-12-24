@@ -277,7 +277,7 @@ pub struct Machine {
     /// The power a boiler has made, for its neighbours and pipes to take (`power` is what it
     /// heats with).
     pub made: u32,
-    /// A boiler's steam, in millibuckets.
+    /// A boiler's steam, in millibuckets; a Doll Charger's PE, taken from hearts (`pe_apple.rs`).
     pub steam: u32,
     /// The heat a boiler's furnaces give it this second; the game sets it before each second.
     pub warmth: u32,

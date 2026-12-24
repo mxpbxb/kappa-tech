@@ -1,7 +1,12 @@
-//! The PE Apple: eaten, it turns 3 levels of VEXP into 3 PE for the eater's heart in Gensokyo
-//! Flight. It is refused to anyone with less than 3 VEXP. The PE is counted with the player as
-//! `kappa_tech:pe_apple`, a compound with the one int `pe`, which Gensokyo Flight takes into the
-//! heart. Rare in structure chests, rarer than diamonds.
+//! The PE Apple: eaten, it turns 3 levels of VEXP into PE for the eater's heart in Gensokyo
+//! Flight: 3 PE for the smallest heart (12 PE), more for bigger ones in step with their size. It is
+//! refused to anyone with less than 3 VEXP. The apples eaten are counted with the player as
+//! `kappa_tech:pe_apple`, a compound with the one int `apples`, which Gensokyo Flight takes into
+//! the heart. Rare in structure chests, rarer than diamonds.
+//!
+//! The Doll Charger keeps the PE it takes from a heart (Gensokyo Flight counts it with the player
+//! as `kappa_tech:charger_toll`, a compound with the one int `pe`): it goes into the charger the
+//! player stands on, which shows it and gives it to the dolls it charges.
 
 use mod_api::serde_json::{Value, json};
 use mod_api::{AttachmentCodec, AttachmentError, AttachmentType, Compound, Holder, ServerHost, Text};
@@ -9,9 +14,8 @@ use mod_api::{AttachmentCodec, AttachmentError, AttachmentType, Compound, Holder
 use crate::vexp;
 
 pub const PE_APPLE: &str = "kappa_tech:pe_apple";
-/// The VEXP levels one costs, and the PE it gives.
+/// The VEXP levels one costs.
 pub const COST: u32 = 3;
-pub const PE: i32 = 3;
 
 static OWED: AttachmentType<i32> = AttachmentType {
     namespace: "kappa_tech",
@@ -23,11 +27,11 @@ static OWED: AttachmentType<i32> = AttachmentType {
 };
 
 fn encode(pe: &i32) -> Result<Compound, AttachmentError> {
-    Ok([("pe".into(), mod_api::Tag::Int(*pe))].into())
+    Ok([("apples".into(), mod_api::Tag::Int(*pe))].into())
 }
 
 fn decode(data: &Compound) -> Result<i32, AttachmentError> {
-    match data.get(&"pe".into()) {
+    match data.get(&"apples".into()) {
         Some(mod_api::Tag::Int(n)) => Ok(*n),
         _ => Err(AttachmentError::Decode),
     }
@@ -44,13 +48,74 @@ pub fn may_eat(host: &mut dyn ServerHost, player: u128) -> bool {
     false
 }
 
-/// One eaten: 3 VEXP taken, 3 PE owed to the heart.
+/// One eaten: 3 VEXP taken, one more apple for the heart.
 pub fn eaten(host: &mut dyn ServerHost, player: u128) {
     if !vexp::take(host, player, COST * vexp::LEVEL) {
         return;
     }
     let owed = OWED.get_existing(host, Holder::Player(player)).ok().flatten().unwrap_or(0);
-    let _ = OWED.set(host, Holder::Player(player), owed.saturating_add(PE));
+    let _ = OWED.set(host, Holder::Player(player), owed.saturating_add(1));
+}
+
+static TOLL: AttachmentType<i32> = AttachmentType {
+    namespace: "kappa_tech",
+    name: "charger_toll",
+    default: || 0,
+    codec: Some(AttachmentCodec { encode: encode_toll, decode: decode_toll }),
+    copy_on_death: true,
+    sync: false,
+};
+
+fn encode_toll(pe: &i32) -> Result<Compound, AttachmentError> {
+    Ok([("pe".into(), mod_api::Tag::Int(*pe))].into())
+}
+
+fn decode_toll(data: &Compound) -> Result<i32, AttachmentError> {
+    match data.get(&"pe".into()) {
+        Some(mod_api::Tag::Int(n)) => Ok(*n),
+        _ => Err(AttachmentError::Decode),
+    }
+}
+
+/// The PE a charger holds at most.
+pub const CHARGER_PE_MAX: u32 = crate::machines::STEAM_MAX;
+
+/// PE taken from hearts goes into the charger each player stands on (or the nearest within a
+/// block of their feet). It waits with them until they are by one.
+pub fn deliver_tolls(host: &mut dyn ServerHost) {
+    for p in host.players().server_players() {
+        let uuid = p.uuid();
+        let toll = TOLL.get_existing(host, Holder::Player(uuid)).ok().flatten().unwrap_or(0);
+        if toll <= 0 {
+            continue;
+        }
+        let (Some(at), Some(level)) = (p.entity().position(host), p.level(host)) else { continue };
+        let dimension = level.dimension_id();
+        let feet = [at[0].floor() as i32, (at[1] - 0.01).floor() as i32, at[2].floor() as i32];
+        let mut spots = Vec::new();
+        for dy in [0, 1, -1] {
+            for dx in [0, 1, -1] {
+                for dz in [0, 1, -1] {
+                    spots.push([feet[0] + dx, feet[1] + dy, feet[2] + dz]);
+                }
+            }
+        }
+        let given = crate::with_store(host, |s| {
+            for pos in &spots {
+                if let Some(i) = s.find(&dimension, *pos)
+                    && s.machines[i].kind == crate::machines::Kind::Charger
+                {
+                    let m = &mut s.machines[i];
+                    m.steam = m.steam.saturating_add(toll as u32).min(CHARGER_PE_MAX);
+                    return (true, true);
+                }
+            }
+            (false, false)
+        });
+        if given == Some(true) {
+            let _ = TOLL.set(host, Holder::Player(uuid), 0);
+        }
+    }
 }
 
 /// The structure chests one may turn up in.

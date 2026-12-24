@@ -171,6 +171,7 @@ fn lines(kind: Kind, s: &Shown) -> Vec<String> {
         ],
         Kind::Charger => vec![
             format!("Dolls: {}", s.extra),
+            format!("PE: {}", s.steam),
             format!("Use: {}/s", fe(s.extra * machines::CHARGE_PER_DOLL)),
             format!("Stored: {}", fe(s.stored)),
         ],

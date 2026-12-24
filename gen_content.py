@@ -617,7 +617,7 @@ ITEMS = [
     ("upgraded_kappa_drive", "Upgraded Kappa Drive", 1, "rare"),
     ("giga_kappa_drive", "Giga Kappa Drive", 1, "epic"),
 ]
-# The PE Apple: eaten like a golden apple, whose look it keeps (mod/src/pe_apple.rs).
+# The PE Apple: eaten like a golden apple (mod/src/pe_apple.rs).
 write(od / "horizon" / "item" / "pe_apple.json", {
     "template": "minecraft:paper", "max_stack_size": 16, "rarity": "rare",
     "components": {
@@ -628,7 +628,12 @@ write(od / "horizon" / "item" / "pe_apple.json", {
     },
 })
 write(oa / "items" / "pe_apple.json", {"model": {"type": "minecraft:model", "model": f"{NS}:item/pe_apple"}})
-write(oa / "models" / "item" / "pe_apple.json", {"parent": "minecraft:item/generated", "textures": {"layer0": "minecraft:item/golden_apple"}})
+write(oa / "models" / "item" / "pe_apple.json", {"parent": "minecraft:item/generated", "textures": {"layer0": f"{NS}:item/pe_apple"}})
+# Its icon: the old golden apple tinged red, with a power item on it (art/pe_apple.py).
+import pe_apple as pe_apple_art  # noqa: E402
+
+(oa / "textures" / "item").mkdir(parents=True, exist_ok=True)
+pe_apple_art.make(oa / "textures" / "item" / "pe_apple.png")
 lang[f"item.{NS}.pe_apple"] = "PE Apple"
 
 # The upgrades' textures are Iron Chests' own (art/ironchest/item/).

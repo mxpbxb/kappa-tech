@@ -161,7 +161,7 @@ pub fn tooltip_for(item: &str) -> Option<&'static str> {
         "kappa_tech:remote_receiver" => "Goes in a Nitori Doll's extension row: she answers your Remote Controller",
         "kappa_tech:camera_extension" => "Goes beside her Remote Receiver: you see through her eyes while you drive her",
         gadget::GADGET => "Builds the block you pick in many shapes at once, as far as 32 blocks away",
-        pe_apple::PE_APPLE => "Eat it to turn 3 VEXP into 3 PE for your heart. You need 3 VEXP to eat it",
+        pe_apple::PE_APPLE => "Eat it to turn 3 VEXP into PE for your heart: 3 for the smallest heart, more for bigger ones. You need 3 VEXP to eat it",
         _ => return None,
     })
 }
@@ -1244,6 +1244,7 @@ impl mod_api::Hooks for Mod {
         pipes::item_tick(host, tick);
         if tick % 10 == 0 {
             guide::tick(host);
+            pe_apple::deliver_tolls(host);
         }
         if tick % 5 == 0 {
             shrine::send_tick(host);

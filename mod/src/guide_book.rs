@@ -250,7 +250,7 @@ pub static BOOK: &[Category] = &[
         entries: &[
             Entry { name: "Doll Charger", icon: k!("doll_charger"), pages: &[
                 Spot(k!("doll_charger"), "Spends power looking after Alice dolls within 8 blocks: they heal and their love grows."),
-                Note("Dolls standing on it are charged with PE.\n\nStep on it yourself with PE in a heart that makes its own: it takes 400 PE."),
+                Note("Step on it with PE in a heart that makes its own: it takes 400 PE and keeps it. Its screen shows the PE it holds.\n\nDolls standing on it are charged with that PE."),
                 Note("Your heart reads 0 after, but it owes the rest.\n\nIt pays that back at the same pace whatever the heart, then fills again."),
                 Craft(k!("doll_charger"), ""),
             ] },
@@ -286,10 +286,10 @@ pub static BOOK: &[Category] = &[
             Entry { name: "Heart PE", icon: k!("pe_apple"), pages: &[
                 Note("In Gensokyo your heart holds PE for flight: how much depends on who you are."),
                 Note("A new heart is asleep. It makes nothing, and its PE can't be spent, until it is filled once.\n\nThen it makes its own for good."),
-                Spot(k!("pe_apple"), "Eat it: 3 VEXP becomes 3 PE in your heart. You need 3 VEXP to eat it."),
+                Spot(k!("pe_apple"), "Eat it: 3 VEXP becomes PE in your heart, 3 for the smallest, more for bigger ones. You need 3 VEXP."),
                 Note("PE Apples are rare in structure chests, rarer than diamonds."),
                 Craft(k!("pe_apple"), ""),
-                Note("A Doll Charger takes 400 PE from a heart that makes its own.\n\nIt reads 0 after, but owes the rest, and pays it back before it fills."),
+                Note("A Doll Charger takes 400 PE from a heart that makes its own, and keeps it.\n\nThe heart reads 0 after, but owes the rest, and pays it back before it fills."),
             ] },
             Entry { name: "What is VEXP?", icon: "minecraft:experience_bottle", pages: &[
                 Note("Virtual Experience is experience that lives in your heart instead of your level bar.\n\nIt shows as a blue +N. Magic spends it before your real levels, so you keep those for enchanting."),
