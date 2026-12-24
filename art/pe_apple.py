@@ -22,15 +22,15 @@ def tinge(px, toward=0.3):
     return (round(r * 255), round(g * 255), round(b * 255), a)
 
 
-# The power item's P, in its white, drawn on the apple's face clear of its shine.
+# The power item's P, in its white with its dark red drop shadow below and to the right, in the
+# middle of the apple's round body (its shine painted over).
 P_MARK = [
-    "WWW.",
-    "W..W",
-    "WWW.",
-    "W...",
-    "W...",
+    "WWWW.",
+    "WD..W",
+    "WWWWD",
+    "WDDD.",
+    "WD...",
 ]
-AT = (8, 8)
 
 
 def colours(power):
@@ -48,10 +48,28 @@ def colours(power):
 def make(out):
     apple = [[tinge(p) for p in row] for row in read(HERE / "golden_apple.png")]
     c = colours(read(HERE / "power_item.png"))
+    n = len(apple)
+    lum = lambda p: p[0] * 0.3 + p[1] * 0.59 + p[2] * 0.11
+    # The body: its rows wider than the stem, and its commonest colour.
+    rows = [y for y in range(n) if sum(p[3] > 0 for p in apple[y]) > 4]
+    cols = [x for x in range(n) if any(apple[y][x][3] > 0 for y in rows)]
+    seen = {}
+    for y in rows:
+        for p in apple[y]:
+            if p[3] > 0 and lum(p) > 60:
+                seen[p] = seen.get(p, 0) + 1
+    body = max(seen, key=seen.get)
+    for y in rows:
+        for x in range(n):
+            if apple[y][x][3] > 0 and lum(apple[y][x]) > 200:
+                apple[y][x] = body
+    w, h = len(P_MARK[0]), len(P_MARK)
+    top = (rows[0] + rows[-1] + 1 - h) // 2
+    left = (cols[0] + cols[-1] + 1 - w) // 2
     for y, line in enumerate(P_MARK):
         for x, k in enumerate(line):
-            if k in c and apple[AT[1] + y][AT[0] + x][3] > 0:
-                apple[AT[1] + y][AT[0] + x] = c[k]
+            if k in c:
+                apple[top + y][left + x] = c[k]
     write(out, apple)
 
 
