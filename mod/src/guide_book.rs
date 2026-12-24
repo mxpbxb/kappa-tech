@@ -266,7 +266,7 @@ pub static BOOK: &[Category] = &[
             ] },
             Entry { name: "Flight and PE", icon: k!("pe_generator_balanced"), pages: &[
                 Note("Jump twice to fly as her: 2 FE a tick.\n\nA PE Generator in her slots flies her free: filled once from her point items, it then makes its own. A point lasts 20 s aloft."),
-                Row(&[k!("pe_generator_recharge"), k!("pe_generator_balanced"), k!("pe_generator_capacity")], "Recharge: 6 PE, quick to refill\nBalanced: 10 PE\nCapacity: 16 PE, slow to refill"),
+                Row(&[k!("pe_generator_recharge"), k!("pe_generator_balanced"), k!("pe_generator_capacity")], "Recharge: 60 PE, quick to refill\nBalanced: 100 PE\nCapacity: 160 PE, slow to refill"),
                 Craft(k!("pe_generator_balanced"), ""),
             ] },
         ],

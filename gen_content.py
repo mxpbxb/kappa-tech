@@ -591,6 +591,8 @@ ITEMS = [
     ("pe_generator_recharge", "PE Generator", 1, "uncommon"),
     ("pe_generator_balanced", "PE Generator", 1, "uncommon"),
     ("pe_generator_capacity", "PE Generator", 1, "uncommon"),
+    # Creative only, no recipe: always full (Alice Dolls' pe.rs).
+    ("pe_generator_creative", "Max PE Generator", 1, "epic"),
     ("kappa_guide", "Kappa Guide", 1, "uncommon"),
     # Alice Dolls' Nitori answers these (its remote.rs); the textures are in art/remote/.
     ("remote_controller", "Remote Controller", 1, "uncommon"),
@@ -621,7 +623,7 @@ UPGRADE_TEXTURES = {"wood_to_iron_chest_upgrade": "wood_iron_upgrade", "iron_to_
                     "diamond_to_obsidian_chest_upgrade": "diamond_obsidian_upgrade",
                     "netherite_chest_upgrade": "diamond_netherite_upgrade",
                     "pe_generator_recharge": "pe_generator", "pe_generator_balanced": "pe_generator",
-                    "pe_generator_capacity": "pe_generator"}
+                    "pe_generator_capacity": "pe_generator", "pe_generator_creative": "pe_generator"}
 for item, name, stack, rarity in ITEMS:
     write(od / "horizon" / "item" / f"{item}.json", {
         "template": "minecraft:paper", "max_stack_size": stack, "rarity": rarity,

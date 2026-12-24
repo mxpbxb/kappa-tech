@@ -69,13 +69,15 @@ struct Mod;
 const DOLL_KINDS: [&str; 2] = ["alice_dolls:doll", "minecraft:chicken"];
 const DOLL_OWNER_TAG: &str = "alice_dolls.owner.";
 
-/// Nitori's PE Generators: (item, kind, most PE, seconds idle before it fills, seconds a point).
-/// Alice Dolls fills and spends them; these numbers are hers.
-pub const PE_GENERATORS: [(&str, &str, u32, u32, u32); 3] = [
-    ("kappa_tech:pe_generator_recharge", "Recharge", 6, 3, 2),
-    ("kappa_tech:pe_generator_balanced", "Balanced", 10, 5, 4),
-    ("kappa_tech:pe_generator_capacity", "Capacity", 16, 10, 6),
+/// Nitori's PE Generators: (item, kind, most PE, seconds idle before it fills, seconds a fill of 10).
+/// Alice Dolls fills and spends them; these numbers are hers. The Max PE Generator is creative's.
+pub const PE_GENERATORS: [(&str, &str, u32, u32, u32); 4] = [
+    ("kappa_tech:pe_generator_recharge", "Recharge", 60, 3, 2),
+    ("kappa_tech:pe_generator_balanced", "Balanced", 100, 5, 4),
+    ("kappa_tech:pe_generator_capacity", "Capacity", 160, 10, 6),
+    (MAX_PE_GENERATOR, "Max", 250, 0, 0),
 ];
+pub const MAX_PE_GENERATOR: &str = "kappa_tech:pe_generator_creative";
 
 /// A PE Generator's kind under its name, what it holds, and what it does.
 fn pe_lines(id: &str, stack: &ItemStack) -> Option<Vec<String>> {
@@ -90,20 +92,23 @@ fn pe_lines(id: &str, stack: &ItemStack) -> Option<Vec<String>> {
         _ => 0,
     };
     let (pe, primed) = (int("kappa_pe"), int("kappa_pe_primed") != 0);
+    if id == MAX_PE_GENERATOR {
+        return Some(vec![format!("§d{kind}"), format!("§7{max} / {max} PE"), "§7Creative only: always full, it never runs down".to_owned()]);
+    }
     let mut lines = vec![format!("§b{kind}"), format!("§7{pe} / {max} PE")];
     if primed {
-        lines.push(format!("§7Fills itself: a point every {every}s, {wait}s after she last flew"));
+        lines.push(format!("§7Fills itself: 10 PE every {every}s, {wait}s after she last flew"));
     } else {
-        lines.push("§7Put it in a Nitori Doll's slots: she fills it from point items in her inventory".to_owned());
+        lines.push("§7Put it in a Nitori Doll's slots: she fills it from point items in her inventory, 10 PE each".to_owned());
     }
-    lines.push("§7While it holds PE, Nitori flies for free: a point every 20 seconds aloft".to_owned());
+    lines.push("§7While it holds PE, Nitori flies for free: a PE every 2 seconds aloft".to_owned());
     Some(lines)
 }
 
 pub fn tooltip_for(item: &str) -> Option<&'static str> {
     Some(match item {
         server::SERVER => "A rack for 20 Kappa Cells or Kappa Drives, never both, three blocks tall. Racks side by side join as one, and every fifth holds 10 more",
-        "kappa_tech:pe_generator_recharge" | "kappa_tech:pe_generator_balanced" | "kappa_tech:pe_generator_capacity" => {
+        "kappa_tech:pe_generator_recharge" | "kappa_tech:pe_generator_balanced" | "kappa_tech:pe_generator_capacity" | MAX_PE_GENERATOR => {
             "Goes in a Nitori Doll's slots: while it holds Point Energy she flies for free"
         }
         guide::GUIDE => "Nitori's notes on all of Kappa Tech, with pictures and recipes. Right-click to read",
@@ -163,6 +168,7 @@ const TOOLTIP_ITEMS: &[&str] = &[
     "kappa_tech:pe_generator_recharge",
     "kappa_tech:pe_generator_balanced",
     "kappa_tech:pe_generator_capacity",
+    MAX_PE_GENERATOR,
     hearts::HEART,
     gadget::GADGET,
     "kappa_tech:remote_controller",
