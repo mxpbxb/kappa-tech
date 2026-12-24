@@ -1245,6 +1245,7 @@ impl mod_api::Hooks for Mod {
         if tick % 10 == 0 {
             guide::tick(host);
             pe_apple::deliver_tolls(host);
+            pe_apple::feed_dolls(host);
         }
         if tick % 5 == 0 {
             shrine::send_tick(host);

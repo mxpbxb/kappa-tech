@@ -77,6 +77,70 @@ fn decode_toll(data: &Compound) -> Result<i32, AttachmentError> {
     }
 }
 
+static ASKS: AttachmentType<(i32, i32)> = AttachmentType {
+    namespace: "kappa_tech",
+    name: "charger_pe",
+    default: || (0, 0),
+    codec: Some(AttachmentCodec { encode: encode_ask, decode: decode_ask }),
+    copy_on_death: false,
+    sync: false,
+};
+
+fn encode_ask(a: &(i32, i32)) -> Result<Compound, AttachmentError> {
+    Ok([("want".into(), mod_api::Tag::Int(a.0)), ("given".into(), mod_api::Tag::Int(a.1))].into())
+}
+
+fn decode_ask(data: &Compound) -> Result<(i32, i32), AttachmentError> {
+    match (data.get(&"want".into()), data.get(&"given".into())) {
+        (Some(mod_api::Tag::Int(w)), Some(mod_api::Tag::Int(g))) => Ok((*w, *g)),
+        _ => Err(AttachmentError::Decode),
+    }
+}
+
+/// Dolls on a charger that holds PE ask for it (Alice Dolls asks on `kappa_tech:charger_pe` with
+/// them, ints `want` and `given`): each is given what it asks, while the store lasts.
+pub fn feed_dolls(host: &mut dyn ServerHost) {
+    let stores: Vec<(String, [i32; 3], u32)> = crate::with_store(host, |s| {
+        let v = s.machines.iter().filter(|m| m.kind == crate::machines::Kind::Charger && m.steam > 0).map(|m| (m.dimension.clone(), m.pos, m.steam)).collect();
+        (v, false)
+    })
+    .unwrap_or_default();
+    for (dimension, pos, mut have) in stores {
+        let Some(level) = host.level(&dimension) else { continue };
+        let mut gave = 0;
+        for e in level.all_entities(host).unwrap_or_default() {
+            if have == 0 {
+                break;
+            }
+            let Some(at) = e.position(host) else { continue };
+            let feet = [at[0].floor() as i32, at[1].floor() as i32, at[2].floor() as i32];
+            if !(feet[0] == pos[0] && feet[2] == pos[2] && (feet[1] == pos[1] || feet[1] == pos[1] + 1)) {
+                continue;
+            }
+            let holder = Holder::Entity(e.id());
+            let Some((want, given)) = ASKS.get_existing(host, holder).ok().flatten() else { continue };
+            if want <= 0 || given > 0 {
+                continue;
+            }
+            let give = (want as u32).min(have);
+            if ASKS.set(host, holder, (0, give as i32)).is_ok() {
+                have -= give;
+                gave += give;
+            }
+        }
+        if gave > 0 {
+            crate::with_store(host, |s| match s.find(&dimension, pos) {
+                Some(i) => {
+                    let m = &mut s.machines[i];
+                    m.steam = m.steam.saturating_sub(gave);
+                    ((), true)
+                }
+                None => ((), false),
+            });
+        }
+    }
+}
+
 /// The PE a charger holds at most.
 pub const CHARGER_PE_MAX: u32 = crate::machines::STEAM_MAX;
 

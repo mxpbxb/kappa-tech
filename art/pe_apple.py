@@ -25,11 +25,11 @@ def tinge(px, toward=0.3):
 # The power item's P, in its white with its dark red drop shadow below and to the right, in the
 # middle of the apple's round body (its shine painted over).
 P_MARK = [
-    "WWWW.",
-    "WD..W",
-    "WWWWD",
-    "WDDD.",
-    "WD...",
+    "WWW.",
+    "W..W",
+    "WWW.",
+    "W...",
+    "W...",
 ]
 
 
@@ -66,10 +66,12 @@ def make(out):
     w, h = len(P_MARK[0]), len(P_MARK)
     top = (rows[0] + rows[-1] + 1 - h) // 2
     left = (cols[0] + cols[-1] + 1 - w) // 2
-    for y, line in enumerate(P_MARK):
-        for x, k in enumerate(line):
-            if k in c:
-                apple[top + y][left + x] = c[k]
+    marks = {(left + x, top + y) for y, line in enumerate(P_MARK) for x, k in enumerate(line) if k == "W"}
+    for x, y in marks:
+        if (x + 1, y + 1) not in marks and apple[y + 1][x + 1][3] > 0:
+            apple[y + 1][x + 1] = c["D"]
+    for x, y in marks:
+        apple[y][x] = c["W"]
     write(out, apple)
 
 
