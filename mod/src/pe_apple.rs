@@ -61,6 +61,22 @@ pub fn eaten(host: &mut dyn ServerHost, player: u128) {
     let _ = OWED.set(host, Holder::Player(player), owed.saturating_add(1));
 }
 
+/// PE given by command, waiting for Gensokyo Flight to put it in the heart.
+static GIFT: AttachmentType<i32> = AttachmentType {
+    namespace: "kappa_tech",
+    name: "pe_gift",
+    default: || 0,
+    codec: Some(AttachmentCodec { encode: encode_toll, decode: decode_toll }),
+    copy_on_death: true,
+    sync: false,
+};
+
+/// `pe` more for `player`'s heart, by command: whether it was put by.
+pub fn gift(host: &mut dyn ServerHost, player: u128, pe: i32) -> bool {
+    let owed = GIFT.get_existing(host, Holder::Player(player)).ok().flatten().unwrap_or(0);
+    GIFT.set(host, Holder::Player(player), owed.saturating_add(pe.max(0))).is_ok()
+}
+
 static TOLL: AttachmentType<i32> = AttachmentType {
     namespace: "kappa_tech",
     name: "charger_toll",

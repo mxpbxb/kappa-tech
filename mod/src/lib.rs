@@ -1226,14 +1226,17 @@ impl mod_api::Hooks for Mod {
 
     fn register_commands(&self, _: &mut dyn ServerHost, event: &mut mod_api::RegisterCommandsEvent<'_>) {
         event.commands.push(mod_api::Command::op("kappa vexp <player:player> <levels:integer>", 2));
+        event.commands.push(mod_api::Command::op("kappa pe <player:player> <amount:integer>", 2));
     }
 
-    /// `/kappa vexp`: VEXP levels given to a player.
+    /// `/kappa vexp`: VEXP levels given to a player. `/kappa pe`: PE for their heart.
     fn run_mod_command(&self, host: &mut dyn ServerHost, event: &mut mod_api::RunModCommandEvent<'_>) -> Flow {
         let c = event.command;
-        if c.literals.first().map(|l| l.trim_start_matches('/')) != Some("kappa")
-            || c.literals.get(1).map(String::as_str) != Some("vexp")
-        {
+        if c.literals.first().map(|l| l.trim_start_matches('/')) != Some("kappa") {
+            return Flow::Continue;
+        }
+        let what = c.literals.get(1).cloned().unwrap_or_default();
+        if what != "vexp" && what != "pe" {
             return Flow::Continue;
         }
         let mut player = None;
@@ -1247,6 +1250,16 @@ impl mod_api::Hooks for Mod {
         }
         let (Some(p), Some(levels)) = (player, levels) else { return Flow::Continue };
         let uuid = p.uuid();
+        if what == "pe" {
+            let name = p.name(host).unwrap_or_default();
+            let line = if pe_apple::gift(host, uuid, levels) {
+                format!("{} PE goes into {name}'s heart", levels.max(0))
+            } else {
+                format!("{name}'s heart can't take it now")
+            };
+            let _ = p.tell(host, mod_api::Text::literal(&line));
+            return Flow::Cancel;
+        }
         vexp::give(host, uuid, levels.max(0) as u32);
         let now = vexp::of(host, uuid) / vexp::LEVEL;
         let name = p.name(host).unwrap_or_default();
