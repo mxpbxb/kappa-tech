@@ -1224,6 +1224,36 @@ impl mod_api::Hooks for Mod {
         }
     }
 
+    fn register_commands(&self, _: &mut dyn ServerHost, event: &mut mod_api::RegisterCommandsEvent<'_>) {
+        event.commands.push(mod_api::Command::op("kappa vexp <player:player> <levels:integer>", 2));
+    }
+
+    /// `/kappa vexp`: VEXP levels given to a player.
+    fn run_mod_command(&self, host: &mut dyn ServerHost, event: &mut mod_api::RunModCommandEvent<'_>) -> Flow {
+        let c = event.command;
+        if c.literals.first().map(|l| l.trim_start_matches('/')) != Some("kappa")
+            || c.literals.get(1).map(String::as_str) != Some("vexp")
+        {
+            return Flow::Continue;
+        }
+        let mut player = None;
+        let mut levels = None;
+        for a in &c.arguments {
+            match &a.value {
+                mod_api::CommandArgumentValue::Player(p) => player = Some(*p),
+                mod_api::CommandArgumentValue::Integer(n) => levels = Some(*n),
+                _ => {}
+            }
+        }
+        let (Some(p), Some(levels)) = (player, levels) else { return Flow::Continue };
+        let uuid = p.uuid();
+        vexp::give(host, uuid, levels.max(0) as u32);
+        let now = vexp::of(host, uuid) / vexp::LEVEL;
+        let name = p.name(host).unwrap_or_default();
+        let _ = p.tell(host, mod_api::Text::literal(&format!("{name} has {now} VEXP")));
+        Flow::Cancel
+    }
+
     /// The energies' pools written before the server goes.
     fn server_stopping(&self, _: &mut dyn ServerHost, _: &mut mod_api::ServerStoppingEvent) {
         energies::save(true);
