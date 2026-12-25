@@ -683,18 +683,23 @@ pub fn send_rate(typed: i64) -> Option<u64> {
 
 static SCHEMATIC_WRITTEN: AtomicBool = AtomicBool::new(false);
 
-/// Once a game, on joining a world: the altar's schematic put in the player's Horizonmatica
-/// `schematics/` folder, unless the same file is there.
+/// The Gensokyo Portal's torii, for Horizonmatica: `/hm load gensokyo_portal`.
+pub const PORTAL_SCHEMATIC: &str = "gensokyo_portal.nbt";
+
+/// Once a game, on joining a world: the altar's and the Gensokyo Portal's schematics put in the
+/// player's Horizonmatica `schematics/` folder, unless the same files are there.
 pub fn client_tick(host: &mut dyn mod_api::ClientHost) {
     if SCHEMATIC_WRITTEN.load(Ordering::Relaxed) || host.camera().is_none() {
         return;
     }
     SCHEMATIC_WRITTEN.store(true, Ordering::Relaxed);
     let dir = host.instance_dir().join("schematics");
-    let path = dir.join(SCHEMATIC);
-    if std::fs::read(&path).ok().as_deref() != Some(SCHEMATIC_BYTES) {
-        let _ = std::fs::create_dir_all(&dir);
-        let _ = std::fs::write(&path, SCHEMATIC_BYTES);
+    for (name, bytes) in [(SCHEMATIC, SCHEMATIC_BYTES), (PORTAL_SCHEMATIC, crate::portal_schematic::BYTES)] {
+        let path = dir.join(name);
+        if std::fs::read(&path).ok().as_deref() != Some(bytes) {
+            let _ = std::fs::create_dir_all(&dir);
+            let _ = std::fs::write(&path, bytes);
+        }
     }
 }
 

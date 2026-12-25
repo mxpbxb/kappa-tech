@@ -234,6 +234,9 @@ pub static BOOK: &[Category] = &[
                 Run("Show the altar", "/hm load kappa_faith_altar", "Horizonmatica shows it as ghost blocks where you stand.\n\nMove it with Horizonmatica's tool or /hm move."),
                 Note("Forming: it forms by itself when you place its last block, or right-click any of its Onbashira with a gohei or an empty hand. It is yours from then on, and gathers 1 ☆E a minute."),
             ] },
+            Entry { name: "Gensokyo Portal", icon: "minecraft:gold_block", pages: &[
+                Run("Show the torii", "/hm load gensokyo_portal", "The torii to Gensokyo, with its donation box.\n\nBuild it on the ghost blocks, then offer a Point Item."),
+            ] },
             Entry { name: "One pool", icon: k!("heart"), pages: &[
                 Note("All your altars share one pool of ☆E, with no limit.\n\nA second altar is no faster: it only gathers when the first isn't loaded.\n\nA broken altar stops: form it again."),
                 Note("Sending: right-click your altar with an empty hand for your faith and the players online. Pick a head, set 1 to 50 ☆E every 5 ticks, and Send.\n\nIt goes until you Stop, leave, or run out. Nobody is shown where anyone is."),

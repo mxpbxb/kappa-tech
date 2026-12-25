@@ -37,6 +37,7 @@ mod gui_kit;
 mod screens;
 mod energies;
 mod altar_schematic;
+mod portal_schematic;
 mod shrine;
 mod gadget;
 mod shrine_net;
