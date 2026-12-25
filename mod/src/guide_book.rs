@@ -239,7 +239,8 @@ pub static BOOK: &[Category] = &[
             ] },
             Entry { name: "One pool", icon: k!("heart"), pages: &[
                 Note("All your altars share one pool of ☆E, with no limit.\n\nA second altar is no faster: it only gathers when the first isn't loaded.\n\nA broken altar stops: form it again."),
-                Note("Sending: right-click your altar with an empty hand for your faith and the players online. Pick a head, set 1 to 50 ☆E every 5 ticks, and Send.\n\nIt goes until you Stop, leave, or run out. Nobody is shown where anyone is."),
+                Note("Right-click your altar with an empty hand for its screen: your faith, whom you're sending to, and the players online as tiles.\n\nNobody is shown where anyone is."),
+                Note("Sending: click a player's tile, set 1 to 50 ☆E every 5 ticks with -10, -1, +1 and +10, then Send.\n\nIt goes until you press Stop, leave, or run out. Scroll when there are more players than fit."),
             ] },
             Entry { name: "Faith Shrine", icon: k!("faith_shrine"), pages: &[
                 Spot(k!("faith_shrine"), "Moves FE without cables, as XNet does, up to 500 blocks."),
@@ -285,16 +286,27 @@ pub static BOOK: &[Category] = &[
         entries: &[
             Entry { name: "Your heart", icon: k!("heart"), pages: &[
                 Spot(k!("heart"), "It sits in Curios' Heart slot and never leaves you, not even when you die."),
-                Note("It holds your Virtual Experience (the blue +N) and up to 5 Point Energy.\n\nIts name is who you are: a Kappa Heart for a kappa, an Artificial Heart for a doll, an Oni Heart for an oni."),
-                Note("A kappa's holds 4 points, but 5M FE too: Kappa tools draw on it and use 10% less. A Nitori Doll on your back: 5% less.\n\nSneak-click a cell or server with an empty hand to fill it."),
+                Note("It holds your Virtual Experience (the blue +N) and your Point Energy, and its tooltip shows both.\n\nIts name is who you are: a Kappa Heart for a kappa, an Artificial Heart for a doll, an Oni Heart for an oni."),
+                Note("A kappa's holds 5M FE too: Kappa tools draw on it and use 10% less. A Nitori Doll on your back: 5% less.\n\nSneak-click a cell or server with an empty hand to fill it."),
             ] },
             Entry { name: "Heart PE", icon: k!("pe_apple"), pages: &[
-                Note("In Gensokyo your heart holds PE for flight: how much depends on who you are."),
+                Note("Your heart holds PE for flight: how much depends on who you are, from 12 to 60."),
+                Note("Where you can fly it shows over your hotbar as purple stars, one a PE: in Gensokyo, or the Overworld if a command allows it."),
+                Note("Caps Lock flies and lands. Flying spends PE; on the ground it fills again.\n\nRun it dry and it locks for a while, its stars red, before it fills."),
                 Note("A new heart is asleep. It makes nothing, and its PE can't be spent, until it is filled once.\n\nThen it makes its own for good."),
                 Spot(k!("pe_apple"), "Eat it: 3 VEXP becomes PE in your heart, 3 for the smallest, more for bigger ones. You need 3 VEXP."),
                 Note("PE Apples are rare in structure chests, rarer than diamonds."),
                 Craft(k!("pe_apple"), ""),
                 Note("A Doll Charger takes 400 PE from a heart that makes its own, and keeps it.\n\nThe heart reads 0 after, but owes the rest, and pays it back before it fills."),
+            ] },
+            Entry { name: "Who you are", icon: "minecraft:player_head", pages: &[
+                Note("Who you play in Lunatic changes more than your heart's name. Many characters have something of their own, always on, wherever you are."),
+                Note("Healing:\nEirin heals everyone within 8 blocks, herself too.\nDaiyousei heals those within 5, a little.\nKaguya and Mokou heal on their own; Kasen too, with Strength."),
+                Note("Fire and ice:\nMokou: Fire Resistance, and her hits set things on fire.\nClownpiece: the same, and Night Vision.\nCirno's hits freeze (Slowness II).\nLetty: Resistance, and her hits chill."),
+                Note("Their hits:\nRumia blinds, Wriggle poisons, Iku shocks (Slowness, Weakness), Seija turns things round (Nausea, Weakness), Kogasa startles.\nYoumu's hits and Momiji's do more."),
+                Note("Strength and speed:\nYuuka, Remilia: Strength (Remilia sees at night).\nSakuya: Haste II, Speed.\nAya: Speed II.\nChen, Seiga: Speed, Jump Boost.\nRan: Resistance, Haste."),
+                Note("Seeing and water:\nSatori sees mobs within 16 blocks; Yukari within 24, with Resistance.\nMurasa: Water Breathing, Dolphin's Grace.\nSuwako: Water Breathing, Jump Boost II.\nKogasa falls slowly."),
+                Note("Luck:\nTewi: a heart more, Luck and Jump Boost; her heart waits less.\nTsukasa: Luck II.\nShion's misfortune strengthens her shots; Reisen's stun."),
             ] },
             Entry { name: "What is VEXP?", icon: "minecraft:experience_bottle", pages: &[
                 Note("Virtual Experience is experience that lives in your heart instead of your level bar.\n\nIt shows as a blue +N. Magic spends it before your real levels, so you keep those for enchanting."),
