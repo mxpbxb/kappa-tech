@@ -287,7 +287,8 @@ pub static BOOK: &[Category] = &[
             Entry { name: "Your heart", icon: k!("heart"), pages: &[
                 Spot(k!("heart"), "It sits in Curios' Heart slot and never leaves you, not even when you die."),
                 Note("It holds your Virtual Experience (the blue +N) and your Point Energy, and its tooltip shows both.\n\nIts name is who you are."),
-                Note("Some hearts hold more besides: its tooltip says what yours does."),
+                Note("Nitori, and any kappa, uses less FE: Kappa tools cost them less, and their heart holds FE for the tools to draw on.\n\nSneak-click a cell or server with an empty hand to fill it."),
+                Note("A Nitori Doll on your back cuts the cost a little more, for anyone.\n\nOther hearts hold their own things: its tooltip says what yours does."),
             ] },
             Entry { name: "Heart PE", icon: k!("pe_apple"), pages: &[
                 Note("Your heart holds PE for flight: how much depends on who you are."),

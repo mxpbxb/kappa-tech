@@ -1042,6 +1042,18 @@ impl mod_api::Hooks for Mod {
         );
     }
 
+    /// On Peaceful, zombie horses don't spawn on their own at night: there is nothing for them to
+    /// carry and nothing to fight. Spawn eggs and commands still make them.
+    fn finalize_spawn(&self, _: &dyn mod_api::Host, event: &mut mod_api::FinalizeSpawnEvent<'_>) -> Flow {
+        if event.kind == "minecraft:zombie_horse"
+            && event.difficulty.base == 0
+            && matches!(event.reason, mod_api::SpawnReason::Natural | mod_api::SpawnReason::ChunkGeneration)
+        {
+            event.spawn_cancelled = true;
+        }
+        Flow::Continue
+    }
+
     fn entity_place(&self, _: &mut dyn ServerHost, event: &mut mod_api::EntityPlaceEvent) -> Flow {
         if let Some(placer) = event.placer {
             shrine::placed(placer.id(), [event.pos.x, event.pos.y, event.pos.z]);
