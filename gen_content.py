@@ -747,9 +747,9 @@ def altar_cells():
     for x, z in [(2, 0), (5, 0), (0, 2), (7, 2), (0, 5), (7, 5)]:
         cells += [((x, y, z), post, {}) for y in range(2)] + [((x, 2, z), top, {})]
     for x in (2, 5):
-        cells += [((x, y, 7), torii, {"axis": "y"}) for y in (0, 1, 2, 4)]
+        cells += [((x, y, 7), torii, {}) for y in (0, 1, 2, 4)]
     for y in (3, 5):
-        cells += [((x, y, 7), torii, {"axis": "x"}) for x in range(1, 7)]
+        cells += [((x, y, 7), torii, {}) for x in range(1, 7)]
     return cells
 
 

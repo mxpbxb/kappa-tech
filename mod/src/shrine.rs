@@ -332,7 +332,7 @@ pub fn click_block(host: &mut dyn ServerHost, click: &mod_api::BlockClick<'_>) -
     if here != POST && here != POST_TOP && here != TORII {
         return None;
     }
-    let gohei = click.stack.is_some_and(|s| s.item().id(host) == GOHEI);
+    let gohei = click.stack.is_some_and(|s| is_gohei(&s.item().id(host)));
     if !gohei && click.stack.is_some() {
         return None;
     }
@@ -349,31 +349,78 @@ pub fn click_block(host: &mut dyn ServerHost, click: &mod_api::BlockClick<'_>) -
         }
         return Some(());
     }
-    if !gohei {
-        return None;
-    }
-    if !crate::fresh_click(me) {
-        return Some(());
-    }
     match find(click.pos, &here, &mut |q| crate::block_at(host, level, q)) {
-        None => action_bar(host, me, "This Faith Altar isn't whole yet: see the Kappa Guide, chapter 11".to_owned()),
+        None if gohei => {
+            if crate::fresh_click(me) {
+                action_bar(host, me, "This Faith Altar isn't whole yet: see the Kappa Guide, chapter 11".to_owned());
+            }
+            Some(())
+        }
+        None => None,
         Some((origin, turn)) => {
-            let altar = Altar { owner: me, dim, origin, turn };
-            let middle = altar.middle();
-            with_altars(host, |all| {
-                all.push(altar);
-                ((), true)
-            });
-            let at = [f64::from(middle[0]), f64::from(middle[1]) + 1.0, f64::from(middle[2])];
-            level.play_sound(host, "minecraft:block.amethyst_block.resonate", at, SoundSource::Blocks, 1.0, 1.0);
-            tell(
-                host,
-                me,
-                format!("Faith Altar formed: it gathers {BASE_PER_MINUTE} {UNIT} a minute into your pool. Right-click it with an empty hand for your faith."),
-            );
+            if crate::fresh_click(me) {
+                form(host, me, level, dim, origin, turn);
+            }
+            Some(())
         }
     }
-    Some(())
+}
+
+/// Any gohei forms an altar: Touhou Items' and Little Maid's.
+fn is_gohei(item: &str) -> bool {
+    item == GOHEI || item.rsplit(':').next().is_some_and(|path| path.contains("gohei"))
+}
+
+fn form(host: &mut dyn ServerHost, me: u128, level: LevelRef, dim: String, origin: [i32; 3], turn: u8) {
+    let altar = Altar { owner: me, dim, origin, turn };
+    let middle = altar.middle();
+    with_altars(host, |all| {
+        all.push(altar);
+        ((), true)
+    });
+    let at = [f64::from(middle[0]), f64::from(middle[1]) + 1.0, f64::from(middle[2])];
+    level.play_sound(host, "minecraft:block.amethyst_block.resonate", at, SoundSource::Blocks, 1.0, 1.0);
+    tell(
+        host,
+        me,
+        format!("Faith Altar formed: it gathers {BASE_PER_MINUTE} {UNIT} a minute into your pool. Right-click it with an empty hand for your faith."),
+    );
+}
+
+/// Blocks players placed, looked at on the next tick: the last block of a whole altar forms it.
+static PLACED: Mutex<Vec<(u32, [i32; 3])>> = Mutex::new(Vec::new());
+
+pub fn placed(placer: u32, pos: [i32; 3]) {
+    if let Ok(mut p) = PLACED.lock()
+        && p.len() < 256
+    {
+        p.push((placer, pos));
+    }
+}
+
+pub fn placed_tick(host: &mut dyn ServerHost) {
+    let placed = PLACED.lock().map(|mut p| std::mem::take(&mut *p)).unwrap_or_default();
+    if placed.is_empty() {
+        return;
+    }
+    let players = host.players().server_players();
+    for (placer, pos) in placed {
+        let Some(player) = players.iter().find(|p| p.entity().id() == placer) else { continue };
+        let me = player.uuid();
+        let Some(level) = player.level(host) else { continue };
+        let Some(here) = crate::block_at(host, level, pos) else { continue };
+        if here != POST && here != POST_TOP && here != TORII {
+            continue;
+        }
+        let dim = level.dimension_id().to_owned();
+        let formed = with_altars(host, |all| (all.iter().any(|a| a.dim == dim && a.has(pos, &here)), false)).unwrap_or(false);
+        if formed {
+            continue;
+        }
+        if let Some((origin, turn)) = find(pos, &here, &mut |q| crate::block_at(host, level, q)) {
+            form(host, me, level, dim, origin, turn);
+        }
+    }
 }
 
 // ---- The faith menu: a chest menu of the old kind ----
@@ -657,6 +704,13 @@ mod tests {
 
     fn built(origin: [i32; 3], r: u8) -> HashMap<[i32; 3], String> {
         cells(origin, r).map(|(p, b)| (p, b.to_owned())).collect()
+    }
+
+    #[test]
+    fn every_gohei_forms_it() {
+        assert!(is_gohei(GOHEI));
+        assert!(is_gohei("touhou_little_maid:hakurei_gohei"));
+        assert!(!is_gohei("minecraft:stick"));
     }
 
     #[test]

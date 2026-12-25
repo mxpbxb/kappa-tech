@@ -1024,6 +1024,13 @@ impl mod_api::Hooks for Mod {
         );
     }
 
+    fn entity_place(&self, _: &mut dyn ServerHost, event: &mut mod_api::EntityPlaceEvent) -> Flow {
+        if let Some(placer) = event.placer {
+            shrine::placed(placer.id(), [event.pos.x, event.pos.y, event.pos.z]);
+        }
+        Flow::Continue
+    }
+
     fn right_click_block(&self, host: HostSide<'_>, event: &mut RightClickBlockEvent<'_>) -> Flow {
         let HostSide::Server(host) = host else { return Flow::Continue };
         if event.click.stack.is_some_and(|s| s.item().id(host) == gadget::GADGET) {
@@ -1294,6 +1301,7 @@ impl mod_api::Hooks for Mod {
         if tick % 5 == 0 {
             shrine::send_tick(host);
         }
+        shrine::placed_tick(host);
         if tick % 20 == 0 {
             pipes::sweep(host);
             energies::tick(host);

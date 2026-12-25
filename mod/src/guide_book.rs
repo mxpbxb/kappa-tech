@@ -232,7 +232,7 @@ pub static BOOK: &[Category] = &[
                 Note("Posts: 2 Onbashira Pillars with an Onbashira on top (Arcadian Dream): front row at 3 and 6; both sides at rows 3 and 6.\n\nUse a Plain Shimenawa Rope on an Onbashira Pillar to make the Onbashira."),
                 Note("The torii, Touhou Items' Onbashira Pillar, back row:\nlegs at 3 and 6, 3 high\nbeam 2 to 7 on top\none more on each leg\ntop beam 2 to 7\n\nAny side can be the back."),
                 Run("Show the altar", "/hm load kappa_faith_altar", "Horizonmatica shows it as ghost blocks where you stand.\n\nMove it with Horizonmatica's tool or /hm move."),
-                Note("Forming: right-click any of its Onbashira with the Hakurei Gohei. It is yours from then on, and gathers 1 ☆E a minute."),
+                Note("Forming: it forms by itself when you place its last block, or right-click any of its Onbashira with a gohei or an empty hand. It is yours from then on, and gathers 1 ☆E a minute."),
             ] },
             Entry { name: "One pool", icon: k!("heart"), pages: &[
                 Note("All your altars share one pool of ☆E, with no limit.\n\nA second altar is no faster: it only gathers when the first isn't loaded.\n\nA broken altar stops: form it again."),
