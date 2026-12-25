@@ -19,9 +19,9 @@
 //! gather instead when the first isn't loaded. What is built round an altar later adds to the
 //! rate, and those additions do stack ([`bonus`]).
 //!
-//! **Sending.** Right-click your altar with an empty hand for its menu, a chest menu of the old
-//! kind: your faith, and the heads of the players online, by name only (never where they are).
-//! Pick one, set 1 to 50 ☆E every 5 ticks, and Send: it goes from your pool to theirs until you
+//! **Sending.** Right-click your altar with an empty hand for its screen (`altar_screen`, styled
+//! like Yukari Gaps'): your faith, and the players online as tiles, by name only (never where
+//! they are). Pick one, set 1 to 50 ☆E every 5 ticks, and Send: it goes from your pool to theirs until you
 //! Stop, leave, or run dry.
 //!
 //! **The Faith Shrine block** (Little Maid's shrine model in Touhou Items' textures) stays, with no
@@ -585,8 +585,42 @@ fn items(host: &dyn ServerHost, v: &View) -> Vec<Option<ItemStack>> {
     out
 }
 
-/// Opens `player`'s faith menu.
+/// The screen's window: the altar's own screen, not a chest menu.
+const SCREEN: i32 = -1;
+
+/// What `me`'s altar screen shows.
+fn screen_view(host: &dyn ServerHost, me: u128, v: &Viewer) -> crate::altar_screen::View {
+    let players = others(host, me);
+    let sending = SENDS.lock().ok().and_then(|s| s.get(&me).copied()).map(|(to, r)| (r, name_of(host, to)));
+    crate::altar_screen::View {
+        faith: energies::of(host, me).faith,
+        rate: v.rate,
+        sending,
+        picked: v.picked.filter(|p| players.iter().any(|(u, _)| u == p)),
+        players,
+    }
+}
+
+fn send_view(host: &mut dyn ServerHost, me: u128, v: &Viewer) -> bool {
+    let bytes = crate::altar_screen::encode_view(&screen_view(host, me, v));
+    let Some(p) = host.player(me) else { return false };
+    p.send_payload(host, &mod_api::PayloadId(crate::altar_screen::VIEW_PAYLOAD.into()), mod_api::PayloadBytes(bytes)).is_ok()
+}
+
+/// Opens `player`'s faith screen.
 fn open(host: &mut dyn ServerHost, player: u128) {
+    let rate = SENDS.lock().ok().and_then(|s| s.get(&player).map(|(_, r)| *r)).unwrap_or(SEND_RATE.0);
+    let v = Viewer { window: SCREEN, picked: None, rate, page: 0 };
+    if send_view(host, player, &v)
+        && let Ok(mut s) = VIEWERS.lock()
+    {
+        s.insert(player, v);
+    }
+}
+
+/// The opened faith menu of the old kind (kept for a client without the screen).
+#[allow(dead_code)]
+fn open_menu(host: &mut dyn ServerHost, player: u128) {
     let rate = SENDS.lock().ok().and_then(|s| s.get(&player).map(|(_, r)| *r)).unwrap_or(SEND_RATE.0);
     let mut v = Viewer { window: 0, picked: None, rate, page: 0 };
     let slots = items(host, &view_for(host, player, &v));
@@ -599,14 +633,71 @@ fn open(host: &mut dyn ServerHost, player: u128) {
     }
 }
 
-/// Shows `player`'s open menu again; forgets it when it isn't open.
+/// Shows `player`'s open menu or screen again; forgets it when it isn't open.
 fn refresh(host: &mut dyn ServerHost, player: u128) {
     let Some(v) = VIEWERS.lock().ok().and_then(|s| s.get(&player).copied()) else { return };
-    let slots = items(host, &view_for(host, player, &v));
-    if host.menu_set_items(player, v.window, slots).is_err()
-        && let Ok(mut s) = VIEWERS.lock()
-    {
+    let shown = if v.window == SCREEN {
+        send_view(host, player, &v)
+    } else {
+        let slots = items(host, &view_for(host, player, &v));
+        host.menu_set_items(player, v.window, slots).is_ok()
+    };
+    if !shown && let Ok(mut s) = VIEWERS.lock() {
         s.remove(&player);
+    }
+}
+
+static ACTS: LazyLock<Mutex<Vec<(u128, crate::altar_screen::Act)>>> = LazyLock::new(Default::default);
+
+/// From a client: a click on its altar screen, done on the next tick.
+pub fn receive_act(player: u128, bytes: &[u8]) {
+    if let Some(a) = crate::altar_screen::decode_act(bytes)
+        && let Ok(mut acts) = ACTS.lock()
+        && acts.len() < 256
+    {
+        acts.push((player, a));
+    }
+}
+
+/// Each tick: the altar screens' clicks.
+pub fn act_tick(host: &mut dyn ServerHost) {
+    use crate::altar_screen::Act;
+    let acts: Vec<(u128, Act)> = ACTS.lock().map(|mut a| std::mem::take(&mut *a)).unwrap_or_default();
+    for (me, a) in acts {
+        let Some(mut v) = VIEWERS.lock().ok().and_then(|s| s.get(&me).copied()).filter(|v| v.window == SCREEN) else { continue };
+        match a {
+            Act::Closed => {
+                if let Ok(mut s) = VIEWERS.lock() {
+                    s.remove(&me);
+                }
+                continue;
+            }
+            Act::Pick(u) => {
+                if u != me && host.player(u).is_some() {
+                    v.picked = Some(u);
+                }
+            }
+            Act::Rate(r) => v.rate = r.clamp(SEND_RATE.0, SEND_RATE.1),
+            Act::Go => {
+                let sending = SENDS.lock().is_ok_and(|s| s.contains_key(&me));
+                if sending {
+                    if let Ok(mut s) = SENDS.lock() {
+                        s.remove(&me);
+                    }
+                } else if let Some(to) = v.picked
+                    && to != me
+                    && host.player(to).is_some()
+                    && let Some(rate) = send_rate(v.rate as i64)
+                    && let Ok(mut s) = SENDS.lock()
+                {
+                    s.insert(me, (to, rate));
+                }
+            }
+        }
+        if let Ok(mut s) = VIEWERS.lock() {
+            s.insert(me, v);
+        }
+        refresh(host, me);
     }
 }
 

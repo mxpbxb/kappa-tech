@@ -39,6 +39,7 @@ mod energies;
 mod altar_schematic;
 mod portal_schematic;
 mod shrine;
+mod altar_screen;
 mod gadget;
 mod shrine_net;
 mod guide;
@@ -869,6 +870,14 @@ impl mod_api::IPayloadHandler for TerminalPacket {
             if context.client_host().is_ok() {
                 terminal::receive_energy(&bytes.0);
             }
+        } else if self.0 == altar_screen::ACT_PAYLOAD {
+            if let Ok(player) = context.player() {
+                shrine::receive_act(player.uuid(), &bytes.0);
+            }
+        } else if self.0 == altar_screen::VIEW_PAYLOAD {
+            if context.client_host().is_ok() {
+                altar_screen::receive_view(&bytes.0);
+            }
         } else if self.0 == energies::PAYLOAD {
             if context.client_host().is_ok() {
                 energies::receive(&bytes.0);
@@ -1015,6 +1024,14 @@ impl mod_api::Hooks for Mod {
             mod_api::PayloadId(energies::PAYLOAD.into()),
             Some(std::sync::Arc::new(TerminalPacket(energies::PAYLOAD))),
         );
+        payloads.optional().play_to_client(
+            mod_api::PayloadId(altar_screen::VIEW_PAYLOAD.into()),
+            Some(std::sync::Arc::new(TerminalPacket(altar_screen::VIEW_PAYLOAD))),
+        );
+        payloads.optional().play_to_server(
+            mod_api::PayloadId(altar_screen::ACT_PAYLOAD.into()),
+            std::sync::Arc::new(TerminalPacket(altar_screen::ACT_PAYLOAD)),
+        );
         payloads.optional().play_to_server(
             mod_api::PayloadId(gadget::KEY_PAYLOAD.into()),
             std::sync::Arc::new(TerminalPacket(gadget::KEY_PAYLOAD)),
@@ -1150,7 +1167,9 @@ impl mod_api::Hooks for Mod {
     }
 
     fn screen_render_post(&self, host: &dyn ClientHost, event: &mut mod_api::ScreenRenderPostEvent<'_>) {
-        if terminal::ours(event.screen) {
+        if altar_screen::ours(host, event.screen) {
+            altar_screen::draw(host, event.draw, event.screen.rect, event.screen.mouse);
+        } else if terminal::ours(event.screen) {
             terminal::draw(host, event.draw, event.screen.rect, event.screen.mouse);
         } else if guide_book::ours(host, event.screen) {
             guide_book::draw(host, event.draw, event.screen.rect, event.screen.mouse);
@@ -1158,6 +1177,10 @@ impl mod_api::Hooks for Mod {
     }
 
     fn screen_mouse_button_pressed_pre(&self, host: &dyn ClientHost, event: &mut mod_api::ScreenMouseButtonPressedPreEvent<'_>) -> Flow {
+        if altar_screen::ours(host, event.screen) {
+            altar_screen::pressed(event.screen.rect, event.screen.mouse, event.button);
+            return Flow::Cancel;
+        }
         if guide_book::ours(host, event.screen) {
             guide_book::pressed(event.screen.rect, event.screen.mouse, event.button);
             return Flow::Cancel;
@@ -1170,6 +1193,10 @@ impl mod_api::Hooks for Mod {
     }
 
     fn screen_mouse_scrolled_pre(&self, host: &dyn ClientHost, event: &mut mod_api::ScreenMouseScrolledPreEvent<'_>) -> Flow {
+        if altar_screen::ours(host, event.screen) {
+            altar_screen::scrolled(event.scroll[1]);
+            return Flow::Cancel;
+        }
         if guide_book::ours(host, event.screen) {
             guide_book::scrolled(event.scroll[1]);
             return Flow::Cancel;
@@ -1205,6 +1232,7 @@ impl mod_api::Hooks for Mod {
         shrine::client_tick(host);
         gadget::client_tick(host);
         guide_book::client_tick(host);
+        altar_screen::client_tick(host);
     }
 
     /// The Building Gadget's ghost of what it will build.
@@ -1302,6 +1330,7 @@ impl mod_api::Hooks for Mod {
         if tick % 5 == 0 {
             shrine::send_tick(host);
         }
+        shrine::act_tick(host);
         shrine::placed_tick(host);
         if tick % 20 == 0 {
             pipes::sweep(host);

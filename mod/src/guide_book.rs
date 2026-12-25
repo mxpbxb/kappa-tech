@@ -463,11 +463,12 @@ fn change(act: Act) {
 
 /// Whether the open screen is the guide.
 pub fn ours(host: &dyn ClientHost, screen: &mod_api::ScreenView<'_>) -> bool {
-    screen.id == "mod" && host.mod_screen() == Some(MOD_ID)
+    screen.id == "mod" && host.mod_screen() == Some(MOD_ID) && !crate::altar_screen::is_open()
 }
 
 /// Opens the guide where the reader left it.
 pub fn open(host: &mut dyn ClientHost) {
+    crate::altar_screen::forget();
     if host.mod_screen() != Some(MOD_ID) {
         host.mod_screen_open(MOD_ID);
     }
