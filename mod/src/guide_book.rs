@@ -30,6 +30,8 @@ pub enum Page {
     Altar(&'static str),
     /// A row of items, and text.
     Row(&'static [&'static str], &'static str),
+    /// A button that sends a command (`/` first) as the reader, and text.
+    Run(&'static str, &'static str, &'static str),
 }
 
 pub struct Entry {
@@ -229,7 +231,7 @@ pub static BOOK: &[Category] = &[
                 Altar("8 by 8, as Little Maid's altar."),
                 Note("Posts: 2 Onbashira Pillars with an Onbashira on top (Arcadian Dream): front row at 3 and 6; both sides at rows 3 and 6.\n\nUse a Plain Shimenawa Rope on an Onbashira Pillar to make the Onbashira."),
                 Note("The torii, Touhou Items' Onbashira Pillar, back row:\nlegs at 3 and 6, 3 high\nbeam 2 to 7 on top\none more on each leg\ntop beam 2 to 7\n\nAny side can be the back."),
-                Note("Horizonmatica can show it as ghost blocks where you stand: /hm load kappa_faith_altar\n\nMove it with Horizonmatica's tool or /hm move."),
+                Run("Show the altar", "/hm load kappa_faith_altar", "Horizonmatica shows it as ghost blocks where you stand.\n\nMove it with Horizonmatica's tool or /hm move."),
                 Note("Forming: right-click any of its Onbashira with the Hakurei Gohei. It is yours from then on, and gathers 1 ☆E a minute."),
             ] },
             Entry { name: "One pool", icon: k!("heart"), pages: &[
@@ -326,6 +328,7 @@ enum Act {
     Next,
     Prev,
     Back,
+    Run(&'static str),
 }
 
 // The spread: two pages of the vanilla book side by side.
@@ -398,6 +401,13 @@ fn areas(view: View, o: [f32; 2]) -> Vec<([f32; 4], Act)> {
             out.push((back, Act::Back));
         }
         View::Entry(c, e, s) => {
+            let pages = BOOK[c].entries[e].pages;
+            for side in 0..2 {
+                let i = s * 2 + side;
+                if let Some(Run(_, command, _)) = pages.get(i) {
+                    out.push((run_button(page_x(o, side), o[1] + TOP + if i == 0 { 16.0 } else { 0.0 }), Act::Run(command)));
+                }
+            }
             if s + 1 < spreads(BOOK[c].entries[e].pages.len()) {
                 out.push((next, Act::Next));
             }
@@ -410,8 +420,23 @@ fn areas(view: View, o: [f32; 2]) -> Vec<([f32; 4], Act)> {
     out
 }
 
+fn run_button(x: f32, y: f32) -> [f32; 4] {
+    [x + CW / 2.0 - 45.0, y, 90.0, 14.0]
+}
+
+static TO_RUN: Mutex<Option<&'static str>> = Mutex::new(None);
+
+/// A command a guide button asked for, sent as the reader on the client's tick.
+pub fn client_tick(host: &mut dyn ClientHost) {
+    let Some(command) = TO_RUN.lock().ok().and_then(|mut r| r.take()) else { return };
+    if host.send_chat(command).is_err() {
+        let _ = host.open_chat(command);
+    }
+}
+
 fn apply(view: View, act: Act) -> View {
     match (view, act) {
+        (v, Act::Run(_)) => v,
         (_, Act::Category(c)) => View::Category(c, 0),
         (_, Act::Entry(c, e)) => View::Entry(c, e, 0),
         (View::Category(c, s), Act::Next) => View::Category(c, (s + 1).min(list_spreads(BOOK[c].entries.len()) - 1)),
@@ -424,6 +449,10 @@ fn apply(view: View, act: Act) -> View {
 }
 
 fn change(act: Act) {
+    if let Act::Run(command) = act {
+        TO_RUN.lock().ok().map(|mut r| *r = Some(command));
+        return;
+    }
     if let Ok(mut v) = VIEW.lock() {
         *v = apply(*v, act);
     }
@@ -606,6 +635,7 @@ pub fn draw(host: &dyn ClientHost, d: &mut dyn DrawContext, rect: [f32; 4], mous
                 let hot = inside(*r, mouse);
                 dr.centred("Back", r[0], r[2], r[1] + 2.0, if hot { TITLE } else { FAINT });
             }
+            Act::Run(_) => {}
             _ if inside(*r, mouse) => dr.d.fill(*r, HOVER),
             _ => {}
         }
@@ -735,6 +765,15 @@ fn page_draw(dr: &mut Draw<'_>, page: &Page, x: f32, mut y: f32, bottom: f32) {
             y += items.len().div_ceil(per) as f32 * 20.0 + 4.0;
             dr.body(body, x, y, bottom);
         }
+        Run(label, command, body) => {
+            let r = run_button(x, y);
+            let hot = inside(r, dr.mouse);
+            dr.d.fill(r, if hot { 0xFF2E_6B2E } else { 0xFF3C_5A2A });
+            dr.d.fill([r[0] + 1.0, r[1] + 1.0, r[2] - 2.0, r[3] - 2.0], if hot { 0xFF4F_9A45 } else { 0xFF5C_7D3E });
+            dr.centred(&format!("[{label}]"), r[0], r[2], r[1] + 3.0, 0xFFFF_FFFF);
+            dr.centred(command, x, CW, y + 18.0, FAINT);
+            dr.body(body, x, y + 30.0, bottom);
+        }
     }
 }
 
@@ -805,6 +844,7 @@ mod tests {
                         Infuse(.., t) => (t, 8),
                         Altar(t) => (t, 10),
                         Row(items, t) => (t, 2 * items.len().div_ceil(6) + 1),
+                        Run(_, _, t) => (t, 4),
                     };
                     if lines(text) + used > room {
                         over.push(format!("{} page {} ({} lines)", e.name, i + 1, lines(text) + used));
@@ -843,6 +883,17 @@ mod tests {
         assert_eq!(v, View::Entry(2, 2, 1), "no spread past the last");
         assert_eq!(apply(v, Act::Back), View::Category(2, 0));
         assert_eq!(apply(View::Category(2, 0), Act::Back), View::Home);
+    }
+
+    #[test]
+    fn the_altar_button_asks_for_its_command() {
+        let (c, e) = BOOK.iter().enumerate().find_map(|(c, cat)| cat.entries.iter().position(|e| e.name == "The Faith Altar").map(|e| (c, e))).unwrap();
+        let i = BOOK[c].entries[e].pages.iter().position(|p| matches!(p, Run(..))).unwrap();
+        let o = [0.0, 0.0];
+        let side = i % 2;
+        let r = run_button(page_x(o, side), o[1] + TOP + if i == 0 { 16.0 } else { 0.0 });
+        let found = areas(View::Entry(c, e, i / 2), o).into_iter().find(|(a, _)| inside(*a, [r[0] + 5.0, r[1] + 5.0])).map(|a| a.1);
+        assert_eq!(found, Some(Act::Run("/hm load kappa_faith_altar")));
     }
 
     #[test]

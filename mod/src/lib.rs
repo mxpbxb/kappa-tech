@@ -1196,6 +1196,7 @@ impl mod_api::Hooks for Mod {
         terminal::client_tick(host);
         shrine::client_tick(host);
         gadget::client_tick(host);
+        guide_book::client_tick(host);
     }
 
     /// The Building Gadget's ghost of what it will build.
