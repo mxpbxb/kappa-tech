@@ -814,8 +814,6 @@ write(od / "recipe" / "kappa_alloy.json", {
 # recipes.rs with include_str!: only loaded when Alice Dolls has both items.
 (od / "recipe").mkdir(parents=True, exist_ok=True)
 (od / "recipe" / "nitori_doll.json").write_text(json.dumps({
-    "neoforge:conditions": [{"type": "neoforge:item_exists", "item": "alice_dolls:doll_core"},
-                            {"type": "neoforge:item_exists", "item": "alice_dolls:nitori_doll"}],
     "type": "minecraft:crafting_shaped", "category": "misc", "pattern": ["UWU", "WHW", "UWU"],
     "key": {"U": f"{NS}:upgraded_kappa_alloy", "W": "#minecraft:wool", "H": "alice_dolls:doll_core"},
     "result": {"id": "alice_dolls:nitori_doll"},

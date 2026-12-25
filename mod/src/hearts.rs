@@ -28,6 +28,32 @@ pub const KAPPA_POINTS: u64 = 4;
 pub const KAPPA_FE: u64 = 5_000_000;
 const SIP: u32 = 500_000;
 
+/// The heart's PE and its most, each second, as Gensokyo Flight keeps it: the heart item shows it.
+static SHOWN: AttachmentType<(i32, i32)> = AttachmentType {
+    namespace: "gensokyo_flight_native",
+    name: "heart_shown",
+    default: || (0, 0),
+    codec: Some(AttachmentCodec { encode: encode_shown, decode: decode_shown }),
+    copy_on_death: true,
+    sync: false,
+};
+
+fn encode_shown(s: &(i32, i32)) -> Result<Compound, AttachmentError> {
+    Ok([("pe".into(), Tag::Int(s.0)), ("max".into(), Tag::Int(s.1))].into())
+}
+
+fn decode_shown(data: &Compound) -> Result<(i32, i32), AttachmentError> {
+    match (data.get(&"pe".into()), data.get(&"max".into())) {
+        (Some(Tag::Int(pe)), Some(Tag::Int(max))) => Ok((*pe, *max)),
+        _ => Err(AttachmentError::Decode),
+    }
+}
+
+/// The PE and most of `player`'s Gensokyo Flight heart, once it has said.
+fn flight_heart(host: &mut dyn ServerHost, player: u128) -> Option<(i32, i32)> {
+    SHOWN.get_existing(host, Holder::Player(player)).ok().flatten().filter(|s| s.1 > 0)
+}
+
 /// The hearts, by race tag: the first a character has is theirs, so the particular come before
 /// the general (Marisa is a magician before a human, Kasen an oni before a hermit).
 const HEARTS: [(&str, &str, &str); 46] = [
@@ -206,12 +232,18 @@ fn line(text: String, color: &str) -> Tag {
 }
 
 /// The heart's name and what it says it holds.
-fn words(race: &str, held: energies::Energies, levels: u32, kappa: bool) -> Compound {
+fn words(race: &str, held: energies::Energies, levels: u32, kappa: bool, flight: Option<(i32, i32)>) -> Compound {
     let grouped = crate::shrine::grouped;
     let (name, color) = heart_of(race);
     let mut lore = vec![
         line(format!("Virtual Experience: {} levels", grouped(u64::from(levels))), "#55A8FF"),
-        line(format!("Point Energy: {}/{}", held.points, if kappa { KAPPA_POINTS } else { POINTS }), "#FF5555"),
+        line(
+            match flight {
+                Some((pe, max)) => format!("Point Energy: {pe}/{max}"),
+                None => format!("Point Energy: {}/{}", held.points, if kappa { KAPPA_POINTS } else { POINTS }),
+            },
+            "#FF5555",
+        ),
     ];
     if kappa {
         lore.push(line(format!("Power: {}/{} FE", grouped(held.heart_fe), grouped(KAPPA_FE)), "#55FF55"));
@@ -239,7 +271,8 @@ pub fn tick(host: &mut dyn ServerHost) {
         let levels = crate::vexp::of(host, player.uuid()) / crate::vexp::LEVEL;
         sweep(host, player);
         let Some(mut stack) = crate::stack_of(host, HEART) else { return };
-        if stack.apply_components(&words(&race, held, levels, is_kappa(player.uuid()))).is_ok() {
+        let flight = flight_heart(host, player.uuid());
+        if stack.apply_components(&words(&race, held, levels, is_kappa(player.uuid()), flight)).is_ok() {
             put(host, player, &stack);
         }
     }
