@@ -969,6 +969,9 @@ impl BlockEntityPart for ServerPart {
         let draw = &mut *event.draw;
         draw.push();
         draw.rotate_about([0.0, 1.0, 0.0], crate::wind::facing_degrees(&facing), [0.5, 0.5, 0.5]);
+        // Inside a solid block the light is nil: the drives and cells glow as block light 15.
+        let lit = (draw.light() & 0xFF) | (15 * 16) << 8;
+        draw.set_light(lit);
         for (slot, c) in cells.chars().enumerate().take(SLOTS + BONUS) {
             if let Some(d) = crate::drive::of_letter(c) {
                 // Its face out, the user's side texture all round.
