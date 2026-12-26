@@ -67,9 +67,38 @@ pub fn give(host: &mut dyn ServerHost, player: u128, levels: u32) -> bool {
     given
 }
 
-/// Takes `tenths` from `player`, when they have them all.
+/// Gensokyo Flight's tags: a VEXP heart, and flying under the heart now.
+const VEXP_SPECIAL_TAG: &str = "gensokyo_flight.special.vexp";
+const HEART_ON_TAG: &str = "gensokyo_flight.heart_on";
+/// What a VEXP heart in heart flight saves on everything paid in VEXP.
+pub const FLYING_SAVING: f32 = 0.25;
+/// Each such player's saved fraction of a tenth, carried to the next spend.
+static SAVED_CARRY: std::sync::LazyLock<std::sync::Mutex<std::collections::HashMap<u128, f32>>> =
+    std::sync::LazyLock::new(Default::default);
+
+fn saving(host: &dyn ServerHost, player: u128) -> f32 {
+    let tags = host.player(player).and_then(|p| p.entity().tags(host)).unwrap_or_default();
+    let vexp = tags.iter().any(|t| t == VEXP_SPECIAL_TAG);
+    let on = tags.iter().any(|t| t == HEART_ON_TAG);
+    if vexp && on { FLYING_SAVING } else { 0.0 }
+}
+
+/// `tenths` less a saving, with the fractions carried in `carry`: what is paid, and the carry after.
+fn after_saving(tenths: u32, share: f32, carry: f32) -> (u32, f32) {
+    let owed = carry + tenths as f32 * share;
+    let off = (owed.floor() as u32).min(tenths);
+    (tenths - off, owed - off as f32)
+}
+
+/// Takes `tenths` from `player`, when they have them all: less for a VEXP heart in heart flight.
 pub fn take(host: &mut dyn ServerHost, player: u128, tenths: u32) -> bool {
+    let share = saving(host, player);
+    let carry = SAVED_CARRY.lock().ok().and_then(|c| c.get(&player).copied()).unwrap_or(0.0);
+    let (tenths, carry) = if share > 0.0 { after_saving(tenths, share, carry) } else { (tenths, carry) };
     let Some(left) = of(host, player).checked_sub(tenths) else { return false };
+    if share > 0.0 && let Ok(mut c) = SAVED_CARRY.lock() {
+        c.insert(player, carry);
+    }
     let taken = TENTHS.set(host, Holder::Player(player), left).is_ok();
     if taken {
         note(player, left);
@@ -155,5 +184,24 @@ mod tests {
         assert_eq!(saved.get(&"tenths".into()), Some(&Tag::Int(225)));
         assert_eq!(decode(&saved).unwrap(), 225);
         assert!(decode(&Compound::new()).is_err());
+    }
+}
+
+#[cfg(test)]
+mod saving_tests {
+    use super::*;
+
+    #[test]
+    fn a_quarter_off_carried_across_spends() {
+        let mut carry = 0.0;
+        let mut paid = 0;
+        for _ in 0..8 {
+            let (p, c) = after_saving(1, FLYING_SAVING, carry);
+            paid += p;
+            carry = c;
+        }
+        assert_eq!(paid, 6);
+        assert_eq!(after_saving(30, FLYING_SAVING, 0.0).0, 23);
+        assert_eq!(after_saving(5, 0.0, 0.0).0, 5);
     }
 }
