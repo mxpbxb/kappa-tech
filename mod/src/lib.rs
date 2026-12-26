@@ -27,6 +27,7 @@ mod terminal_tools;
 mod converter;
 mod infuser;
 pub mod vexp;
+pub mod vexp_rest;
 pub mod fairies;
 mod jars;
 pub mod machines;

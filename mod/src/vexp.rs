@@ -96,6 +96,9 @@ pub fn take(host: &mut dyn ServerHost, player: u128, tenths: u32) -> bool {
     let carry = SAVED_CARRY.lock().ok().and_then(|c| c.get(&player).copied()).unwrap_or(0.0);
     let (tenths, carry) = if share > 0.0 { after_saving(tenths, share, carry) } else { (tenths, carry) };
     let Some(left) = of(host, player).checked_sub(tenths) else { return false };
+    if !crate::vexp_rest::may_spend(host, player, tenths) {
+        return false;
+    }
     if share > 0.0 && let Ok(mut c) = SAVED_CARRY.lock() {
         c.insert(player, carry);
     }
