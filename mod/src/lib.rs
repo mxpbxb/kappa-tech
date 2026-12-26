@@ -125,7 +125,7 @@ pub fn tooltip_for(item: &str) -> Option<&'static str> {
         CELL => "Holds 6,400,000 FE, as an Advanced Energy Cube",
         UPGRADED_CELL => "Holds 25,600,000 FE, as an Elite Energy Cube",
         GIGA_CELL => "Holds 102,400,000 FE, as an Ultimate Energy Cube",
-        machines::CREATIVE_CELL => "Creative only: a Giga Kappa Cell that comes full",
+        machines::CREATIVE_CELL => "Old creative cell: a Giga Kappa Cell that comes full (the creative tab now has a full Giga Kappa Cell)",
         machines::INFINITE_CELL => "Creative only: never runs out, as Mekanism's Creative Energy Cube",
         SOLAR => "Makes 5 FE a tick in sunlight with open sky above it, a fifth of that in rain",
         WIND => "Makes 4 FE a tick at Y 24, rising to 16 FE a tick at Y 255. Needs 4 blocks of open air above it",
@@ -891,6 +891,22 @@ impl mod_api::IPayloadHandler for TerminalPacket {
 
 #[mod_api::horizon_mod]
 impl mod_api::Hooks for Mod {
+    /// The creative tab's full cell is a Giga Kappa Cell already charged, right after the empty
+    /// one; the old Creative Kappa Cell is kept for worlds that have one, but not offered.
+    fn build_creative_mode_tab_contents(&self, host: &mut dyn mod_api::ClientHost, event: &mut mod_api::BuildCreativeModeTabContentsEvent<'_>) {
+        if !event.tab.starts_with("kappa_tech:") {
+            return;
+        }
+        let h: &dyn mod_api::Host = &*host;
+        event.items.retain(|s| s.item().id(h) != machines::CREATIVE_CELL);
+        let Some(tier) = cell::tier(GIGA_CELL) else { return };
+        let Some(full) = cell::cell_stack(h, tier, tier.capacity) else { return };
+        match event.items.iter().position(|s| s.item().id(h) == GIGA_CELL) {
+            Some(i) => event.items.insert(i + 1, full),
+            None => event.items.push(full),
+        }
+    }
+
     fn register(&self, r: &mut dyn Registrar, _: &RegistrationContext) {
         for id in TOOLTIP_ITEMS {
             let key = r.item_key(id);
