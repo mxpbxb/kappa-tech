@@ -212,10 +212,9 @@ pub static BOOK: &[Category] = &[
                 Craft(k!("metallurgic_infuser"), ""),
             ] },
             Entry { name: "Building Gadget", icon: k!("building_gadget"), pages: &[
-                Spot(k!("building_gadget"), "From Building Gadgets. Sneak + right-click a block to pick it; right-click to build."),
+                Spot(k!("building_gadget"), "From Building Gadgets. Turned off for now: it has no recipe and does nothing in hand."),
                 Note("Up to 32 blocks away. Each block takes one from your inventory and 50 FE. It holds 500,000 FE: charge it in any charger slot.\n\nA blue ghost shows what it will build."),
                 Note("Keys:\nG: its menu, 8 modes and settings\nR: range, 1 to 15\nU: undo (the last 10)\nH: anchor what is shown, to build it later"),
-                Craft(k!("building_gadget"), ""),
             ] },
         ],
     },
