@@ -9,6 +9,7 @@ V=$(grep -m1 '^version' "$P/mod/horizon-mod.toml" | cut -d'"' -f2)
 cd /tmp
 echo "== content"
 python3 -I "$P/gen_content.py" || exit 1
+python3 -I "$P/tools/gen_universal.py" || exit 1
 echo "== tests"
 cd "$P/mod"
 cargo test --lib -j 6 2>&1 \
