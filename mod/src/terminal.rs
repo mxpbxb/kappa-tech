@@ -536,6 +536,7 @@ pub fn click_block(host: &mut dyn ServerHost, click: &mod_api::BlockClick<'_>) -
     }
     if crate::fresh_click(click.player) {
         let entity = host.block_entity(level, click.pos)?;
+        crate::ensure_slots(host, entity, container().slots);
         if player.open_menu(host, entity).is_ok() {
             opened(click.player, level.dimension_id(), click.pos);
         }

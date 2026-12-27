@@ -373,6 +373,24 @@ fn sound(host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3], sound: &str,
 
 /// Takes one `item` from the acting player's main hand: whether it was there to take. Creative
 /// players keep theirs.
+/// A block's slots made their full number before the mod opens its menu. The game sizes a mod
+/// container's list only when it opens the menu itself; a block never filled has none, and opened
+/// by the mod its menu would show the player's own inventory in the block's rows.
+pub(crate) fn ensure_slots(host: &mut dyn ServerHost, entity: mod_api::BlockEntityRef, slots: usize) {
+    let Some(last) = slots.checked_sub(1) else { return };
+    let last = last as u32;
+    if let Ok(Some(_)) = entity.item_slot(&*host, last) {
+        return;
+    }
+    let Some(stick) = stack_of(&*host, "minecraft:stick") else { return };
+    let _ = host.transaction(|host, tx| {
+        if !matches!(entity.set_item_slot(host, tx, last, Some(stick.clone())), Ok(true)) {
+            return Err(());
+        }
+        entity.set_item_slot(host, tx, last, None).map(|_| ()).map_err(|_| ())
+    });
+}
+
 pub(crate) fn take_from_hand(host: &mut dyn ServerHost, player: u128, hand: Hand) -> bool {
     let place = ItemPlace::PlayerHand { player, hand };
     let Some(stack) = place.stack(host) else { return false };
@@ -713,6 +731,7 @@ fn click_machine(host: &mut dyn ServerHost, event: &mut RightClickBlockEvent<'_>
         }
         match host.block_entity(level, pos) {
             Some(entity) => {
+                ensure_slots(host, entity, screens::container(kind).slots);
                 let _ = player.open_menu(host, entity);
             }
             None => {
