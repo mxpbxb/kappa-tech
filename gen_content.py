@@ -437,6 +437,108 @@ for chest, name, slots, hardness, resistance, particle in CHESTS:
     write(od / "horizon" / "menu" / f"{chest}.json", {"slots": slots})
     lang[f"block.{NS}.{chest}"] = lang[f"item.{NS}.{chest}"] = lang[f"container.{NS}.{chest}"] = name
 
+# Double chests: a left block with all the slots and a right one (`mod/src/chests.rs`). Their wide
+# faces are the single chest's, cut at the inner edge and carried on; the ends and lock are its own.
+import drive as png  # noqa: E402  (its PNG reader and writer)
+
+
+def chest_tile(rows, u1, v1, u2, v2):
+    """A face of the chest texture as it is seen: `chest_uv`'s corners, turned the right way."""
+    xs = range(u1, u2) if u1 < u2 else range(u1 - 1, u2 - 1, -1)
+    ys = range(v1, v2) if v1 < v2 else range(v1 - 1, v2 - 1, -1)
+    return [[rows[y][x] for x in xs] for y in ys]
+
+
+def widen(tile, inner_right, front=None):
+    """A 14-wide face as half of a double chest's 30: its outer edge kept, its middle carried on to
+    the seam. `front`'s two middle columns (the lock's shadow) go against the seam."""
+    out = []
+    for i, row in enumerate(tile):
+        r = row if inner_right else row[::-1]
+        wide = r[:11] + r[7:11][::-1]
+        if front:
+            f = front[i] if inner_right else front[i][::-1]
+            wide[13:15] = f[5:7]
+        out.append(wide if inner_right else wide[::-1])
+    return out
+
+
+# Where each wide face is in a half's texture.
+WIDE = {"up": (0, 0, 14), "down": (16, 0, 14), "south_base": (32, 0, 10), "south_lid": (48, 0, 4), "north_base": (32, 16, 10),
+        "north_lid": (48, 16, 4)}
+
+
+def chest_half(texture, left, to):
+    rows = png.read(texture)
+    back_base, back_lid = chest_tile(rows, 28, 43, 14, 33), chest_tile(rows, 28, 19, 14, 15)
+    tiles = {
+        "up": widen(chest_tile(rows, 28, 0, 42, 14), left), "down": widen(chest_tile(rows, 14, 19, 28, 33), left),
+        "south_base": widen(back_base, left), "south_lid": widen(back_lid, left),
+        "north_base": widen(back_base, not left, chest_tile(rows, 56, 43, 42, 33)),
+        "north_lid": widen(back_lid, not left, chest_tile(rows, 56, 19, 42, 15)),
+    }
+    out = [[(0, 0, 0, 0)] * 64 for _ in range(64)]
+    for name, (x, y, _) in WIDE.items():
+        for i, row in enumerate(tiles[name]):
+            out[y + i][x:x + 15] = row
+    png.write(to, out)
+
+
+def half_elements(left):
+    def wide(name):
+        x, y, h = WIDE[name]
+        return {"uv": chest_uv(x, y, x + 15, y + h), "texture": "#wide"}
+
+    def own(*uv):
+        return {"uv": chest_uv(*uv), "texture": "#chest"}
+    x1, x2 = (1, 16) if left else (0, 15)
+    end = "west" if left else "east"
+    base = {"down": wide("down"), "north": wide("north_base"), "south": wide("south_base"),
+            end: own(14, 43, 0, 33) if left else own(42, 43, 28, 33)}
+    lid = {"up": wide("up"), "north": wide("north_lid"), "south": wide("south_lid"),
+           end: own(14, 19, 0, 15) if left else own(42, 19, 28, 15)}
+    lock = {"north": own(5, 5, 4, 1) if left else own(6, 5, 5, 1), "up": own(1, 0, 2, 1) if left else own(2, 0, 3, 1),
+            "down": own(3, 0, 4, 1) if left else own(4, 0, 5, 1), end: own(1, 5, 0, 1) if left else own(4, 5, 3, 1)}
+    return [{"from": [x1, 0, 1], "to": [x2, 10, 15], "faces": base},
+            {"from": [x1, 10, 1], "to": [x2, 14, 15], "faces": lid},
+            {"from": [15 if left else 0, 7, 0], "to": [16 if left else 1, 11, 1], "faces": lock}]
+
+
+def half_shape(left):
+    """Its box for each way it faces: open to its other half."""
+    a, b = 1 / 16, 15 / 16
+    x1, x2 = (a, 1.0) if left else (0.0, b)
+    return {"properties": ["facing"], "values": {
+        "north": [[x1, 0.0, a, x2, 14 / 16, b]], "east": [[a, 0.0, x1, b, 14 / 16, x2]],
+        "south": [[1 - x2, 0.0, a, 1 - x1, 14 / 16, b]], "west": [[a, 0.0, 1 - x2, b, 14 / 16, 1 - x1]]}}
+
+
+for chest, name, slots, hardness, resistance, particle in CHESTS:
+    for block, left in ((f"double_{chest}", True), (f"double_{chest}_right", False)):
+        write(od / "horizon" / "block" / f"{block}.json", {
+            "template": "minecraft:stonecutter",
+            "properties": {"hardness": hardness, "explosion_resistance": resistance, "sounds": "minecraft:iron_block",
+                           "requires_tool": False},
+            "item": False,
+            "pick_item": f"{NS}:{chest}",
+            "shapes": half_shape(left),
+            "collision_shapes": half_shape(left),
+        })
+        chest_half(oa / "textures" / "block" / "chest" / f"{chest}.png", left, oa / "textures" / "block" / "chest" / f"{block}.png")
+        write(oa / "models" / "block" / f"{block}.json", {
+            "parent": "minecraft:block/block",
+            "textures": {"chest": f"{NS}:block/chest/{chest}", "wide": f"{NS}:block/chest/{block}", "particle": particle},
+            "elements": half_elements(left),
+        })
+        write(oa / "blockstates" / f"{block}.json", {"variants": {
+            f"facing={f}": {"model": f"{NS}:block/{block}", **({"y": y} if y else {})}
+            for f, y in (("north", 0), ("east", 90), ("south", 180), ("west", 270))}})
+        # The left block drops both chests; it goes with the right one.
+        write(od / "loot_table" / "blocks" / f"{block}.json", {"type": "minecraft:block", "pools": [{
+            "rolls": 2, "entries": [{"type": "minecraft:item", "name": f"{NS}:{chest}"}]}] if left else []})
+        lang[f"block.{NS}.{block}"] = lang[f"container.{NS}.{block}"] = f"Double {name}"
+    write(od / "horizon" / "menu" / f"double_{chest}.json", {"slots": slots * 2})
+
 # ---- Kappa pipes, after Pipez: six-way pipe blocks, 6 pixels across. Each
 # side is `false` (no arm), `true` (an arm: to a pipe, or giving) or `pulling` (the arm with Pipez's
 # plate). What they join is found by what the block can do, not by a list.
@@ -570,7 +672,7 @@ shutil.copyfile(HERE / "art" / "heart" / "heart.png", oa / "textures" / "item" /
 
 write(out / "data" / "minecraft" / "tags" / "block" / "mineable" / "pickaxe.json",
       {"replace": False, "values": [f"{NS}:{b[0]}" for b in BLOCKS] + [f"{NS}:doll_charger", f"{NS}:kappa_server", f"{NS}:kappa_server_upper"] + [f"{NS}:{c[0]}" for c in CELLS]
-       + [f"{NS}:{g[0]}" for g in GENERATORS] + [f"{NS}:{p[0]}" for p in PIPES] + [f"{NS}:{c[0]}" for c in CHESTS] + [f"{NS}:faith_shrine"]})
+       + [f"{NS}:{g[0]}" for g in GENERATORS] + [f"{NS}:{p[0]}" for p in PIPES] + [f"{NS}:{c[0]}" for c in CHESTS] + [f"{NS}:double_{c[0]}{r}" for c in CHESTS for r in ("", "_right")] + [f"{NS}:faith_shrine"]})
 
 # The machines' screens (mod/src/screens.rs): one slot and their numbers, in 16-bit halves.
 for machine in ("kappa_extractor", "kappa_boiler", "moisture_turbine", "solar_generator", "wind_generator", "doll_charger"):
@@ -581,6 +683,8 @@ ITEMS = [
     # Vault Hunters' Giant's Heart: everyone's own, in Curios' Heart slot (mod/src/hearts.rs).
     ("heart", "Heart", 1, "epic"),
     ("fairy_jar", "Fairy Jar", 16, "common"),
+    # Touhou Items' faith item, its art in art/touhou-items: a Max Doll Point given 100 faith (mod/src/shrine.rs).
+    ("faith_point", "☆E Point", 16, "rare"),
     ("jar_of_fairy", "Jar of Fairies", 1, "uncommon"),
     ("gensokyo_bloom", "Gensokyo Bloom", 64, "rare"),
     ("fairy_milk", "Fairy Milk", 64, "common"),
@@ -855,10 +959,12 @@ UA, GA, RB = f"{NS}:upgraded_kappa_alloy", f"{NS}:giga_kappa_alloy", "minecraft:
 # Every cell has a Kappa Alloy in the middle; the cell it comes from goes over it.
 shaped("upgraded_kappa_cell", ["UCU", "RAR", "URU"], {"U": UA, "R": RB, "C": f"{NS}:kappa_cell", "A": f"{NS}:kappa_alloy"})
 shaped("giga_kappa_cell", ["GCG", "RAR", "GRG"], {"G": GA, "R": RB, "C": f"{NS}:upgraded_kappa_cell", "A": f"{NS}:kappa_alloy"})
-# The Kappa Drives: very dear, a Diamond Chest Upgrade in eight cells of their tier.
-for _drive, _cell in (("kappa_drive", "kappa_cell"), ("upgraded_kappa_drive", "upgraded_kappa_cell"),
-                      ("giga_kappa_drive", "giga_kappa_cell")):
-    shaped(_drive, ["CCC", "CUC", "CCC"], {"C": f"{NS}:{_cell}", "U": f"{NS}:gold_to_diamond_chest_upgrade"})
+# The Kappa Drives: very dear, eight cells of their tier round a Diamond Chest Upgrade, or round the
+# drive before (its items carried over: mod/src/drive.rs).
+for _drive, _cell, _centre in (("kappa_drive", "kappa_cell", "gold_to_diamond_chest_upgrade"),
+                               ("upgraded_kappa_drive", "upgraded_kappa_cell", "kappa_drive"),
+                               ("giga_kappa_drive", "giga_kappa_cell", "upgraded_kappa_drive")):
+    shaped(_drive, ["CCC", "CUC", "CCC"], {"C": f"{NS}:{_cell}", "U": f"{NS}:{_centre}"})
 # The Kappa Server: quartz inside, a glass front, round a Kappa Cell.
 shaped("kappa_server", ["QGQ", "UCU", "QGQ"], {"Q": "minecraft:quartz_block", "G": "minecraft:glass", "U": UA, "C": f"{NS}:kappa_cell"})
 shaped("solar_generator", ["DDD", "UBU", "URU"], {"D": "minecraft:daylight_detector", "U": UA, "B": "minecraft:diamond_block", "R": RB})
@@ -866,29 +972,12 @@ shaped("wind_generator", [" U ", "UNU", "BRB"], {"U": UA, "N": "minecraft:nether
 # PE Generators: point items and power items round a Kappa Cell, and what sets the kind.
 for _kind, _x in (("recharge", "minecraft:redstone_block"), ("balanced", "minecraft:gold_block"), ("capacity", "minecraft:diamond_block")):
     shaped(f"pe_generator_{_kind}", ["PXP", "WCW", "PXP"], {"P": "thkaguyamod:point_item", "X": _x, "W": "arcadiandream:power_item", "C": f"{NS}:kappa_cell"})
+shutil.copyfile(HERE / "art" / "touhou-items" / "faith_item.png", oa / "textures" / "item" / "faith_point.png")
+shaped("faith_shrine", ["OFO", "OEO", "AAA"], {"O": "thkaguyamod:onbashira_pillar", "F": f"{NS}:faith_point", "E": "minecraft:ender_eye", "A": UA})
 shaped("doll_charger", ["GAG", "IRI", "III"], {"G": "minecraft:gold_ingot", "A": "minecraft:golden_apple", "I": I, "R": R})
 
 
-SYNCED = ["minecraft:crafting_shaped", "minecraft:crafting_shapeless", "minecraft:crafting_transmute",
-          "minecraft:smelting", "minecraft:blasting", "minecraft:smoking", "minecraft:campfire_cooking",
-          "minecraft:stonecutting", "minecraft:smithing_transform", "minecraft:smithing_trim",
-          "arcadiandream:ritual_crafting"]
-# The recipes, for the code to hand to the server's data load (`mod/src/recipes.rs`): a native
-# package's own data/ recipes reach neither the crafting table nor JEI.
-rust = ["//! This mod's recipes, written by gen_content.py: handed to the server's data load", "//! (`data_pack_files`) and their type sent to the clients (`datapack_sync`) for JEI.", "",
-        "/// The recipe types the server sends its Horizon clients: the real type names (there is no",
-        "/// `minecraft:crafting` recipe), every one the installed mods' recipes use. A client that",
-        "/// gets a type rebuilds it from the server's recipes only, so a type left out keeps the",
-        "/// client's own and one named wrongly lost every mod's recipes from JEI (0.4.0).",
-        'pub const SYNCED_TYPES: &[&str] = &[' + ", ".join(f'"{t}"' for t in SYNCED) + '];', "",
-        "/// `recipe/<namespace>:<path>` and the recipe's JSON.", "pub const FILES: &[(&str, &str)] = &["]
-for f in sorted((od / "recipe").glob("*.json")):
-    if f.stem in ("nitori_doll", "faith_shrine"):
-        rust += ["    (", f'        "recipe/{NS}:{f.stem}",', f'        include_str!("../data/{NS}/recipe/{f.name}"),', "    ),"]
-        continue
-    rust.append(f'    ("recipe/{NS}:{f.stem}", r##"{json.dumps(json.loads(f.read_text()), separators=(",", ":"))}"##),')
-rust.append("];")
-(out / "src" / "recipes.rs").write_text("\n".join(rust) + "\n", encoding="utf-8")
+# The recipes go into the code from tools/gen_recipes.py, once every one is written.
 
 # What Curios lets no one take out of its slot, or lose by dying.
 
@@ -901,7 +990,3 @@ write(od / "horizon" / "creative_tab" / "kappa_tech.json", {
 lang[f"itemGroup.{NS}.kappa_tech"] = "Kappa Tech"
 write(oa / "lang" / "en_us.json", lang)
 print("wrote", out / "assets", "and", out / "data")
-
-# The guide book's crafting grids, from the recipes above.
-import subprocess, sys
-subprocess.run([sys.executable, str(Path(__file__).resolve().parent / "tools" / "gen_guide_recipes.py")], check=True)

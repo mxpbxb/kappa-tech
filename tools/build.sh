@@ -10,6 +10,7 @@ cd /tmp
 echo "== content"
 python3 -I "$P/gen_content.py" || exit 1
 python3 -I "$P/tools/gen_universal.py" || exit 1
+python3 -I "$P/tools/gen_recipes.py" || exit 1
 python3 -I "$P/tools/gen_guide_recipes.py" || exit 1
 echo "== tests"
 cd "$P/mod"
