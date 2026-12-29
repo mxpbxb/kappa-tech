@@ -690,6 +690,8 @@ ITEMS = [
     ("fairy_milk", "Fairy Milk", 64, "common"),
     ("bloom_nectar", "Bloom Nectar", 64, "rare"),
     ("kappa_wrench", "Kappa Wrench", 1, "common"),
+    # Nitori's (mod/src/wrench.rs): the wrench in orange (art/upgraded_kappa_wrench.png).
+    ("upgraded_kappa_wrench", "Upgraded Kappa Wrench", 1, "rare"),
     ("building_gadget", "Building Gadget", 1, "uncommon"),
     # Nitori's PE Generators, for her slots (Alice Dolls fills and spends them): one look, three kinds.
     ("pe_generator_recharge", "PE Generator", 1, "uncommon"),
@@ -764,6 +766,7 @@ import drive as drive_art  # noqa: E402
 drive_art.textures(HERE / "art" / "user", oa / "textures" / "item")
 # A server of drives shows red on its top (`drives` on its top block, set by mod/src/server.rs).
 drive_art.rack_top(HERE / "art" / "user" / "kappa_casing_top.png", oa / "textures" / "block" / "kappa_casing_top_drives.png")
+shutil.copyfile(HERE / "art" / "upgraded_kappa_wrench.png", oa / "textures" / "item" / "upgraded_kappa_wrench.png")
 for part in ("remote_controller", "remote_receiver", "camera_extension", "pe_generator"):
     shutil.copyfile(HERE / "art" / "remote" / f"{part}.png", oa / "textures" / "item" / f"{part}.png")
 
@@ -926,6 +929,7 @@ shaped("kappa_cell", ["GRG", "RAR", "GRG"], {"G": "minecraft:gold_ingot", "R": "
 shaped("kappa_energy_pipe", ["IRI"], {"I": I, "R": R}, 8)
 shaped("kappa_item_pipe", ["IAI"], {"I": I, "A": f"{NS}:upgraded_kappa_alloy"}, 16)
 shaped("kappa_gas_pipe", ["IBI"], {"I": I, "B": "minecraft:bucket"}, 8)
+shaped("upgraded_kappa_wrench", ["DUD", "UWU", "RCR"], {"D": "minecraft:diamond", "U": f"{NS}:upgraded_kappa_alloy", "W": f"{NS}:kappa_wrench", "R": "minecraft:redstone_block", "C": f"{NS}:kappa_cell"})
 shaped("kappa_wrench", ["I I", " G ", " I "], {"I": I, "G": "minecraft:green_dye"})
 # The Faith Shrine has no recipe for now (creative tab only).
 # The Building Gadget, crafted as in Building Gadgets 2.

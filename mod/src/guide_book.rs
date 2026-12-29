@@ -182,6 +182,11 @@ pub static BOOK: &[Category] = &[
                 Note("Plain arm: giving\nWide plate: pulling\nNo arm: disconnected\n\nSparks or swirls: it's moving. Smoke: waiting.\n\nOn a block beside a pipe: the pipes pull from it, or stop."),
                 Craft(k!("kappa_wrench"), ""),
             ] },
+            Entry { name: "Upgraded Wrench", icon: k!("upgraded_kappa_wrench"), pages: &[
+                Spot(k!("upgraded_kappa_wrench"), "Nitori's own: a wrench that holds FE and fires danmaku."),
+                Note("Use it in the air to fire.\n\nA hit calls three cells for 3 VEXP. Their lasers run on Kappa Cells you carry: better cells hit harder.\n\nSneak + left-click calls them back."),
+                Craft(k!("upgraded_kappa_wrench"), "Only Nitori can make it."),
+            ] },
             Entry { name: "Pipe upgrades", icon: k!("ultimate_pipe_upgrade"), pages: &[
                 Row(&[k!("basic_pipe_upgrade"), k!("improved_pipe_upgrade"), k!("advanced_pipe_upgrade"), k!("ultimate_pipe_upgrade"), k!("infinity_pipe_upgrade")], "Use one on a pulling end."),
                 Note("Basic: 16,384 FE, 16 items / 10 ticks\nImproved: 32,768 FE, 16 / 5 ticks\nAdvanced: 65,536 FE, 32 / 5 ticks\nUltimate: 131,072 FE, 64 a tick\nInfinity (creative): all of it"),

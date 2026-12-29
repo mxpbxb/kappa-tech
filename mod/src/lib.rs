@@ -28,6 +28,7 @@ mod converter;
 mod infuser;
 pub mod vexp;
 pub mod vexp_rest;
+pub mod wrench;
 pub mod fairies;
 mod jars;
 pub mod machines;
@@ -170,6 +171,7 @@ pub fn tooltip_for(item: &str) -> Option<&'static str> {
         "kappa_tech:remote_controller" => "Use it on your Nitori Doll, or anywhere within 64 blocks of her: you drive her. Sneak to let go",
         "kappa_tech:remote_receiver" => "Goes in a Nitori Doll's extension row: she answers your Remote Controller",
         "kappa_tech:camera_extension" => "Goes beside her Remote Receiver: you see through her eyes while you drive her",
+        machines::UPGRADED_WRENCH => "Nitori's wrench: fires danmaku on FE and calls three cells round what it hits",
         gadget::GADGET => "Builds the block you pick in many shapes at once, as far as 32 blocks away",
         pe_apple::PE_APPLE => "Eat it to turn 3 VEXP into PE for your heart: 3 for the smallest heart, more for bigger ones. You need 3 VEXP to eat it",
         _ => return None,
@@ -211,6 +213,7 @@ const TOOLTIP_ITEMS: &[&str] = &[
     ITEM_PIPE,
     GAS_PIPE,
     WRENCH,
+    machines::UPGRADED_WRENCH,
     "kappa_tech:basic_pipe_upgrade",
     "kappa_tech:improved_pipe_upgrade",
     "kappa_tech:advanced_pipe_upgrade",
@@ -818,6 +821,12 @@ impl ItemPart for Tooltips {
             }
             return;
         }
+        if id == machines::UPGRADED_WRENCH {
+            for line in wrench::item_lines(event.stack) {
+                event.lines.push((Text::literal(line), u32::MAX));
+            }
+            return;
+        }
         if id == shrine::SHRINE {
             for line in shrine_net::item_lines() {
                 event.lines.push((Text::literal(line), u32::MAX));
@@ -970,6 +979,11 @@ impl mod_api::Hooks for Mod {
         // The Building Gadget: its use and bar, its FE for chargers, and its keys.
         let gadget_key = r.item_key(gadget::GADGET);
         r.item_part(gadget_key, GadgetPart);
+        let wrench_key = r.item_key(machines::UPGRADED_WRENCH);
+        r.item_part(wrench_key, wrench::WrenchPart);
+        r.item_capability(&mod_api::ITEM_ENERGY, machines::UPGRADED_WRENCH, |_, place| {
+            wrench::WrenchEnergy::new(place.clone()).map(|h| Box::new(h) as Box<dyn mod_api::EnergyHandler>)
+        });
         let guide_key = r.item_key(guide::GUIDE);
         r.item_part(guide_key, GuidePart);
         r.item_capability(&mod_api::ITEM_ENERGY, gadget::GADGET, |_, place| {
