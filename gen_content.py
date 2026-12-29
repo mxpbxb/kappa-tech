@@ -684,7 +684,7 @@ ITEMS = [
     ("heart", "Heart", 1, "epic"),
     ("fairy_jar", "Fairy Jar", 16, "common"),
     # Touhou Items' faith item, its art in art/touhou-items: a Max Doll Point given 100 faith (mod/src/shrine.rs).
-    ("faith_point", "☆E Point", 16, "rare"),
+    ("faith_point", "Faith Energy Point", 16, "rare"),
     ("jar_of_fairy", "Jar of Fairies", 1, "uncommon"),
     ("gensokyo_bloom", "Gensokyo Bloom", 64, "rare"),
     ("fairy_milk", "Fairy Milk", 64, "common"),

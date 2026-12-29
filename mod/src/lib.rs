@@ -148,7 +148,7 @@ pub fn tooltip_for(item: &str) -> Option<&'static str> {
         faces::UNIVERSAL => "Power from a Universal Controller's racks to every block it touches (turn it off in a face's wrench menu). Never pulls items: a terminal on it shows the racks' items, and a face's wrench menu sends them. Carries nothing without a controller",
         faces::CONTROLLER => "Network Cables go into its dark gold port (back), both ways: cell racks give power, drive racks items. Energy pipes go into its gold port (top), in only. Universal pipes join its teal faces",
         faces::CONNECTOR => "The far end of a Faith Shrine's network: its controllers' power and items, for the Universal Pipes on its red faces. Its gold port (top) gives power out to energy pipes. The orange port (back) is for tanks to come",
-        shrine::FAITH_POINT => "Crafts the Faith Shrine. Made from a Max Doll Point used on your Faith Altar, for 100 ☆E",
+        shrine::FAITH_POINT => "Crafts the Faith Shrine. Made from a Max Doll Point used on your Faith Altar, for 100 ☆E. Faith over what your pool holds comes back as these: one for every 1,000 ☆E",
         "kappa_tech:basic_pipe_upgrade" => "Use it on a pulling pipe end: 16,384 FE a tick, 16 items every 10 ticks",
         "kappa_tech:improved_pipe_upgrade" => "Use it on a pulling pipe end: 32,768 FE a tick, 16 items every 5 ticks",
         "kappa_tech:advanced_pipe_upgrade" => "Use it on a pulling pipe end: 65,536 FE a tick, 32 items every 5 ticks",
