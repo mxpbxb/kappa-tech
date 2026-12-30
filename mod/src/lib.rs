@@ -1463,10 +1463,15 @@ impl mod_api::Hooks for Mod {
             let _ = p.tell(host, mod_api::Text::literal(&line));
             return Flow::Cancel;
         }
-        vexp::give(host, uuid, levels.max(0) as u32);
-        let now = vexp::of(host, uuid) / vexp::LEVEL;
         let name = p.name(host).unwrap_or_default();
-        let _ = p.tell(host, mod_api::Text::literal(&format!("{name} has {now} VEXP")));
+        let line = if !vexp::give(host, uuid, levels.max(0) as u32) {
+            format!("{name} can't be given VEXP now")
+        } else if let Some(kept) = vexp::kept(host, uuid) {
+            format!("{name} will have {} VEXP out of creative (in creative it never runs out)", kept / vexp::LEVEL)
+        } else {
+            format!("{name} has {} VEXP", vexp::of(host, uuid) / vexp::LEVEL)
+        };
+        let _ = p.tell(host, mod_api::Text::literal(&line));
         Flow::Cancel
     }
 
