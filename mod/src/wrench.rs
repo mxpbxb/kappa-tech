@@ -1,5 +1,6 @@
 //! Nitori's Upgraded Kappa Wrench: a Kappa Wrench that also holds FE and fires danmaku. Only a kappa
-//! can craft it (`mixins/craft_lock.rs`, `mixins/craft_own.rs`) or fire it. Its danmaku and the cells
+//! can craft it (`mixins/craft_lock.rs`, `mixins/craft_own.rs`) or fire it, but for an operator with
+//! `/lunatic all`, who may fire it. Its danmaku and the cells
 //! it calls are Touhou Items' work: it is asked with tags on the player.
 
 use std::collections::HashMap;
@@ -15,6 +16,8 @@ pub const CAPACITY: u32 = 1_000_000;
 const RATE: u32 = 20_000;
 const FIRE_TAG: &str = "thkaguyamod.wrench_fire";
 const RECALL_TAG: &str = "thkaguyamod.wrench_recall";
+/// On a player with `/lunatic all`.
+const ALL_TAG: &str = "lunatic.all_characters";
 const ENERGY: &str = "energy";
 /// A right-click swings the arm as well: a swing this soon after one is no left click.
 const SWING: Duration = Duration::from_millis(400);
@@ -101,6 +104,11 @@ pub fn item_lines(stack: &ItemStack) -> Vec<String> {
     ]
 }
 
+/// Whether `player` has `/lunatic all` on: they may fire it, but not craft it.
+fn everyone(host: &dyn ServerHost, player: u128) -> bool {
+    host.player(player).and_then(|p| p.entity().tags(host)).is_some_and(|t| t.iter().any(|t| t == ALL_TAG))
+}
+
 /// Its right-click in the air, the sneaking left click, and its energy bar.
 pub struct WrenchPart;
 
@@ -118,7 +126,7 @@ impl ItemPart for WrenchPart {
     fn use_item(&self, host: HostSide<'_>, event: &mut mod_api::UseItemEvent<'_>) -> Option<InteractionResult> {
         if let HostSide::Server(host) = host {
             note_use(event.player);
-            if crate::hearts::is_kappa(event.player) {
+            if crate::hearts::is_kappa(event.player) || everyone(host, event.player) {
                 ask(host, event.player, FIRE_TAG);
             } else if let Some(p) = host.player(event.player) {
                 let _ = p.action_bar(host, Text::literal("Only Nitori can fire this"));
