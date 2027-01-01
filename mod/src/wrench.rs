@@ -103,7 +103,7 @@ pub fn item_lines(stack: &ItemStack) -> Vec<String> {
         format!("§aEnergy: {}/{} FE", f(energy_of(stack)), f(CAPACITY)),
         "§7Works as a Kappa Wrench on pipes and blocks".to_owned(),
         "§7Use it in the air: danmaku, on its own FE, then on the FE you carry".to_owned(),
-        "§7A hit calls three cells round the target for 3 VEXP. Their lasers run on your Kappa Cells".to_owned(),
+        "§7A hit calls three cells round the target for 3 VEXP and 10,000 FE. Their lasers run on your Kappa Cells".to_owned(),
         "§7Sneak + use in the air: throw a Kappa Alloy that sets up a laser turret".to_owned(),
         "§7Hit the turret with another to upgrade it, 3 times. It takes PE, and FE from the wrench or your heart".to_owned(),
         "§7Sneak + left-click: call the cells back".to_owned(),
